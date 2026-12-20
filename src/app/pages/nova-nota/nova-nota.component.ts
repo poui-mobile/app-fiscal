@@ -139,6 +139,20 @@ export class ClienteLookupService implements PoLookupFilter {
 
         <div class="po-row">
           <po-input
+            class="po-md-2"
+            name="serie"
+            p-label="Série DPS"
+            p-placeholder="1"
+            [(ngModel)]="serie"
+          />
+          <po-number
+            class="po-md-2"
+            name="dpsNumber"
+            p-label="Número DPS"
+            p-placeholder="Automático"
+            [(ngModel)]="dpsNumber"
+          />
+          <po-input
             class="po-md-3"
             name="municipalityCode"
             p-label="Código IBGE Município"
@@ -153,7 +167,7 @@ export class ClienteLookupService implements PoLookupFilter {
             [(ngModel)]="serviceCode"
           />
           <po-number
-            class="po-md-3"
+            class="po-md-2"
             name="taxRatePercent"
             p-label="Alíquota ISS (%)"
             [(ngModel)]="taxRatePercent"
@@ -260,6 +274,8 @@ export class NovaNotaComponent implements OnInit {
   customerName = '';
   customerTaxId = '';
   customerTaxIdFormatted = '';
+  serie = '1';
+  dpsNumber: number | null = null;
   municipalityCode = '3550308';
   serviceCode = '010101';
   issueDate = new Date().toISOString().slice(0, 10);
@@ -316,8 +332,11 @@ export class NovaNotaComponent implements OnInit {
     this.saving.set(true);
     const normalizedDate = String(this.issueDate).slice(0, 10);
 
+    const parsedNumber = Number(this.dpsNumber);
     this.api
       .createNota({
+        ...(Number.isInteger(parsedNumber) && parsedNumber > 0 ? { number: parsedNumber } : {}),
+        serie: this.serie?.trim() || '1',
         customerName: this.customerName,
         customerTaxId: this.customerTaxId,
         municipalityCode: this.municipalityCode,

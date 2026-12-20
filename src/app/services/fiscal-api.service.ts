@@ -44,6 +44,7 @@ export interface Cliente {
 export interface FiscalDocument {
   id: string;
   number: number;
+  serie?: string;
   environment: NfseEnvironmentName;
   customerName: string;
   customerTaxId: string;
@@ -67,6 +68,8 @@ export interface FiscalDocument {
 }
 
 export interface CreateDocumentPayload {
+  number?: number;
+  serie?: string;
   customerName: string;
   customerTaxId: string;
   municipalityCode: string;
