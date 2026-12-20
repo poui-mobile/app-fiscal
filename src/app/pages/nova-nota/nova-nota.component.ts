@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject, Injectable, signal } from '@angular/core';
+import { Component, inject, Injectable, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import {
@@ -13,10 +13,16 @@ import {
   PoLookupResponseApi,
   PoNotificationService,
   PoPageModule,
+  PoTagModule,
+  PoTagType,
 } from '@po-ui/ng-components';
 import { map, Observable } from 'rxjs';
 
-import { Cliente, FiscalApiService } from '../../services/fiscal-api.service';
+import {
+  ApiConfigResponse,
+  Cliente,
+  FiscalApiService,
+} from '../../services/fiscal-api.service';
 
 interface ItemDraft {
   description: string;
@@ -77,6 +83,7 @@ export class ClienteLookupService implements PoLookupFilter {
     PoButtonModule,
     PoContainerModule,
     PoDividerModule,
+    PoTagModule,
   ],
   template: `
     <po-page-default
@@ -84,6 +91,15 @@ export class ClienteLookupService implements PoLookupFilter {
       p-subtitle="Selecione o cliente cadastrado e preencha os serviços. A nota será salva como rascunho."
     >
       <po-container class="po-mb-3">
+        <div class="po-row po-mb-2">
+          <div class="po-md-12">
+            <span class="po-font-text-bold po-mr-2">Ambiente de transmissão atual:</span>
+            <po-tag
+              [p-value]="config()?.ambienteAtivo?.label ?? 'Carregando...'"
+              [p-type]="config()?.ambienteAtivo?.isProduction ? tagDanger : tagInfo"
+            />
+          </div>
+        </div>
         <po-divider p-label="Dados do Tomador" />
         <div class="po-row">
           <po-lookup
@@ -216,13 +232,24 @@ export class ClienteLookupService implements PoLookupFilter {
     </po-page-default>
   `,
 })
-export class NovaNotaComponent {
+export class NovaNotaComponent implements OnInit {
   private readonly api = inject(FiscalApiService);
   private readonly router = inject(Router);
   private readonly notification = inject(PoNotificationService);
   readonly clienteLookupService = inject(ClienteLookupService);
 
+  readonly tagInfo = PoTagType.Info;
+  readonly tagDanger = PoTagType.Danger;
+
   readonly saving = signal(false);
+  readonly config = signal<ApiConfigResponse | null>(null);
+
+  ngOnInit(): void {
+    this.api.getConfig().subscribe({
+      next: (cfg) => this.config.set(cfg),
+      error: () => undefined,
+    });
+  }
 
   readonly clienteColumns: PoLookupColumn[] = [
     { property: 'cnpjFormatted', label: 'CNPJ' },
