@@ -35,7 +35,7 @@ import {
   template: `
     <po-page-default
       p-title="Configuração NFS-e Nacional"
-      p-subtitle="Alterne entre Homologação (Produção Restrita) e Produção"
+      p-subtitle="Configure o ambiente (Homologação/Produção) e o certificado digital e-CNPJ A1"
     >
       <po-container class="po-mb-3">
         <po-divider p-label="Ambiente da API" />
@@ -62,10 +62,6 @@ import {
             <p class="po-font-text-small">
               <strong>ADN Contribuintes:</strong> {{ config()?.ambienteAtivo?.adnBaseUrl }}
             </p>
-            <p class="po-font-text-small">
-              <strong>Certificado e-CNPJ (mTLS):</strong>
-              {{ config()?.certificadoConfigurado ? 'Configurado' : 'Não configurado (modo simulado)' }}
-            </p>
           </div>
         </div>
 
@@ -87,6 +83,70 @@ import {
           [p-loading]="saving()"
           (p-click)="salvarAmbiente()"
         />
+      </po-container>
+
+      <po-container class="po-mb-3">
+        <po-divider p-label="Certificado Digital (e-CNPJ A1 — .pfx / .p12)" />
+
+        <div class="po-row po-mb-3">
+          <div class="po-md-12">
+            <po-tag
+              [p-value]="config()?.certificadoConfigurado ? 'Certificado configurado' : 'Certificado não configurado'"
+              [p-type]="config()?.certificadoConfigurado ? tagSuccess : tagWarning"
+            />
+            @if (config()?.certificado?.nomeArquivo) {
+              <span class="po-ml-2 po-font-text-small">
+                Arquivo: <strong>{{ config()?.certificado?.nomeArquivo }}</strong>
+              </span>
+            }
+          </div>
+        </div>
+
+        <div class="po-row po-mb-3">
+          <div class="po-md-6">
+            <label class="po-field-title" for="certFileInput">Arquivo do Certificado (.pfx ou .p12)</label>
+            <input
+              id="certFileInput"
+              type="file"
+              accept=".pfx,.p12"
+              class="po-mt-1"
+              style="display: block; width: 100%;"
+              (change)="onCertFileSelected($event)"
+            />
+            @if (certFileName) {
+              <div class="po-font-text-small po-mt-1">Selecionado: {{ certFileName }}</div>
+            }
+          </div>
+
+          <po-password
+            class="po-md-6"
+            name="certPassword"
+            p-label="Senha do Certificado"
+            p-placeholder="Informe a senha do arquivo .pfx/.p12"
+            [(ngModel)]="certPassword"
+          />
+        </div>
+
+        <div class="po-row">
+          <div class="po-md-12">
+            <po-button
+              p-label="Salvar certificado"
+              p-kind="primary"
+              [p-loading]="savingCert()"
+              (p-click)="salvarCertificado()"
+            />
+            @if (config()?.certificado?.origem === 'banco') {
+              <po-button
+                class="po-ml-2"
+                p-label="Remover certificado"
+                p-kind="tertiary"
+                [p-danger]="true"
+                [p-loading]="removingCert()"
+                (p-click)="removerCertificado()"
+              />
+            }
+          </div>
+        </div>
       </po-container>
 
       <po-container>
@@ -120,9 +180,13 @@ export class ConfiguracaoComponent implements OnInit {
 
   readonly tagInfo = PoTagType.Info;
   readonly tagDanger = PoTagType.Danger;
+  readonly tagSuccess = PoTagType.Success;
+  readonly tagWarning = PoTagType.Warning;
 
   readonly config = signal<ApiConfigResponse | null>(null);
   readonly saving = signal(false);
+  readonly savingCert = signal(false);
+  readonly removingCert = signal(false);
   readonly testing = signal(false);
   readonly paramResult = signal<Record<string, unknown> | null>(null);
 
@@ -130,16 +194,90 @@ export class ConfiguracaoComponent implements OnInit {
   confirmarProducao = false;
   codigoMunicipio = '3550308';
 
+  certFileName = '';
+  certPfxBase64 = '';
+  certPassword = '';
+
   readonly environmentOptions: PoRadioGroupOption[] = [
     { label: 'Homologação (Produção Restrita)', value: 'homologacao' },
     { label: 'Produção', value: 'producao' },
   ];
 
   ngOnInit(): void {
+    this.loadConfig();
+  }
+
+  private loadConfig(): void {
     this.api.getConfig().subscribe({
       next: (cfg) => {
         this.config.set(cfg);
         this.selectedEnvironment = cfg.ambienteAtivo.name;
+      },
+    });
+  }
+
+  onCertFileSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) {
+      this.certFileName = '';
+      this.certPfxBase64 = '';
+      return;
+    }
+
+    this.certFileName = file.name;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = typeof reader.result === 'string' ? reader.result : '';
+      const base64 = result.includes(',') ? result.split(',')[1] : result;
+      this.certPfxBase64 = base64;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  salvarCertificado(): void {
+    if (!this.certPfxBase64) {
+      this.notification.warning('Selecione um arquivo .pfx ou .p12 antes de salvar.');
+      return;
+    }
+    if (!this.certPassword) {
+      this.notification.warning('Informe a senha do certificado digital.');
+      return;
+    }
+
+    this.savingCert.set(true);
+    this.api
+      .salvarCertificado({
+        pfxBase64: this.certPfxBase64,
+        senha: this.certPassword,
+        nomeArquivo: this.certFileName,
+      })
+      .subscribe({
+        next: () => {
+          this.savingCert.set(false);
+          this.certPassword = '';
+          this.certPfxBase64 = '';
+          this.notification.success('Certificado digital salvo com sucesso.');
+          this.loadConfig();
+        },
+        error: (err) => {
+          this.savingCert.set(false);
+          this.notification.error(err?.error?.error ?? 'Erro ao salvar certificado.');
+        },
+      });
+  }
+
+  removerCertificado(): void {
+    this.removingCert.set(true);
+    this.api.removerCertificado().subscribe({
+      next: () => {
+        this.removingCert.set(false);
+        this.notification.information('Certificado digital removido.');
+        this.loadConfig();
+      },
+      error: (err) => {
+        this.removingCert.set(false);
+        this.notification.error(err?.error?.error ?? 'Erro ao remover certificado.');
       },
     });
   }
@@ -150,7 +288,7 @@ export class ConfiguracaoComponent implements OnInit {
       next: (res) => {
         this.saving.set(false);
         this.notification.success(`Ambiente alterado para ${res.ambienteAtivo.label}.`);
-        this.api.getConfig().subscribe((cfg) => this.config.set(cfg));
+        this.loadConfig();
       },
       error: (err) => {
         this.saving.set(false);

@@ -13,11 +13,19 @@ export interface NfseEnvironment {
   adnBaseUrl: string;
 }
 
+export interface CertificadoStatus {
+  configurado: boolean;
+  origem: 'env' | 'banco' | 'nenhum';
+  nomeArquivo: string | null;
+  atualizadoEm: string | null;
+}
+
 export interface ApiConfigResponse {
   ambienteAtivo: NfseEnvironment;
   ambientes: NfseEnvironment[];
   storageMode: 'supabase' | 'local';
   certificadoConfigurado: boolean;
+  certificado?: CertificadoStatus;
 }
 
 export interface FiscalItem {
@@ -83,6 +91,23 @@ export class FiscalApiService {
     return this.http.put<{ ok: boolean; ambienteAtivo: NfseEnvironment }>(
       '/api/config/ambiente',
       { ambiente, confirmarProducao },
+    );
+  }
+
+  salvarCertificado(payload: {
+    pfxBase64: string;
+    senha: string;
+    nomeArquivo?: string;
+  }): Observable<{ ok: boolean } & CertificadoStatus> {
+    return this.http.post<{ ok: boolean } & CertificadoStatus>(
+      '/api/config/certificado',
+      payload,
+    );
+  }
+
+  removerCertificado(): Observable<{ ok: boolean } & CertificadoStatus> {
+    return this.http.delete<{ ok: boolean } & CertificadoStatus>(
+      '/api/config/certificado',
     );
   }
 
