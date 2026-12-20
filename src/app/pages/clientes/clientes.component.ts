@@ -52,8 +52,8 @@ interface ClienteRow {
           <po-input
             class="po-md-5"
             name="cnpj"
-            p-label="CNPJ"
-            p-placeholder="00.000.000/0000-00"
+            p-label="CPF / CNPJ"
+            p-placeholder="000.000.000-00 ou 00.000.000/0000-00"
             [p-required]="true"
             [p-disabled]="!!editingCnpj"
             [(ngModel)]="formCnpj"
@@ -165,8 +165,13 @@ export class ClientesComponent implements OnInit {
 
   private formatCnpj(cnpj: string): string {
     const digits = cnpj.replace(/\D/g, '');
-    if (digits.length !== 14) return cnpj;
-    return digits.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, '$1.$2.$3/$4-$5');
+    if (digits.length === 11) {
+      return digits.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4');
+    }
+    if (digits.length === 14) {
+      return digits.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, '$1.$2.$3/$4-$5');
+    }
+    return cnpj;
   }
 
   openCreateModal(): void {

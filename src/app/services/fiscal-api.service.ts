@@ -124,6 +124,10 @@ export class FiscalApiService {
     return this.http.get<{ items: Cliente[]; total: number }>('/api/clientes', { params });
   }
 
+  getCliente(cnpj: string): Observable<{ item: Cliente }> {
+    return this.http.get<{ item: Cliente }>(`/api/clientes/${cnpj}`);
+  }
+
   createCliente(payload: { cnpj: string; nome: string }): Observable<{ ok: boolean; item: Cliente }> {
     return this.http.post<{ ok: boolean; item: Cliente }>('/api/clientes', payload);
   }
