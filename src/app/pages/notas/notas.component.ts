@@ -194,6 +194,17 @@ function formatCpfCnpj(value: string): string {
             <po-info class="po-md-4" p-label="Imposto" [p-value]="formatCurrency(doc.taxCents)" />
             <po-info class="po-md-4" p-label="Total" [p-value]="formatCurrency(doc.totalCents)" />
           </div>
+
+          <po-divider p-label="XML de Transmissão" />
+          @if (doc.xmlTransmissao) {
+            <pre
+              style="background:#f5f7fa;border:1px solid #d9e0e7;border-radius:4px;padding:12px;max-height:260px;overflow:auto;font-size:12px;line-height:1.45;white-space:pre-wrap;word-break:break-all;"
+            >{{ doc.xmlTransmissao }}</pre>
+          } @else {
+            <div class="po-font-text-small">
+              Nenhum XML de transmissão armazenado (nota ainda em rascunho ou emitida antes da habilitação deste campo).
+            </div>
+          }
         }
       </po-modal>
     </po-page-list>

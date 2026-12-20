@@ -53,6 +53,7 @@ export interface FiscalDocument {
   protocolo: string | null;
   modoSimulado: boolean;
   motivoCancelamento: string | null;
+  xmlTransmissao: string | null;
   createdAt: string;
   updatedAt: string;
 }
