@@ -212,6 +212,7 @@ export class ConfiguracaoComponent implements OnInit {
       next: (cfg) => {
         this.config.set(cfg);
         this.selectedEnvironment = cfg.ambienteAtivo.name;
+        this.confirmarProducao = cfg.ambienteAtivo.isProduction;
       },
     });
   }
