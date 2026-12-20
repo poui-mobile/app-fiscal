@@ -1,0 +1,112 @@
+import { HttpClient } from '@angular/common/http';
+import { inject, Injectable } from '@angular/core';
+import { Observable } from 'rxjs';
+
+export type NfseEnvironmentName = 'homologacao' | 'producao';
+export type DocumentStatus = 'rascunho' | 'emitida' | 'cancelada';
+
+export interface NfseEnvironment {
+  name: NfseEnvironmentName;
+  label: string;
+  isProduction: boolean;
+  sefinBaseUrl: string;
+  adnBaseUrl: string;
+}
+
+export interface ApiConfigResponse {
+  ambienteAtivo: NfseEnvironment;
+  ambientes: NfseEnvironment[];
+  storageMode: 'supabase' | 'local';
+  certificadoConfigurado: boolean;
+}
+
+export interface FiscalItem {
+  description: string;
+  quantity: number;
+  unitPriceCents: number;
+}
+
+export interface FiscalDocument {
+  id: string;
+  number: number;
+  environment: NfseEnvironmentName;
+  customerName: string;
+  customerTaxId: string;
+  municipalityCode: string;
+  serviceCode: string;
+  issueDate: string;
+  items: FiscalItem[];
+  taxRatePercent: number;
+  subtotalCents: number;
+  taxCents: number;
+  totalCents: number;
+  status: DocumentStatus;
+  chaveAcesso: string | null;
+  protocolo: string | null;
+  modoSimulado: boolean;
+  motivoCancelamento: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateDocumentPayload {
+  customerName: string;
+  customerTaxId: string;
+  municipalityCode: string;
+  serviceCode: string;
+  issueDate: string;
+  taxRatePercent: number;
+  items: { description: string; quantity: number; unitPrice: number }[];
+}
+
+@Injectable({ providedIn: 'root' })
+export class FiscalApiService {
+  private readonly http = inject(HttpClient);
+
+  getConfig(): Observable<ApiConfigResponse> {
+    return this.http.get<ApiConfigResponse>('/api/config');
+  }
+
+  setEnvironment(
+    ambiente: NfseEnvironmentName,
+    confirmarProducao: boolean,
+  ): Observable<{ ok: boolean; ambienteAtivo: NfseEnvironment }> {
+    return this.http.put<{ ok: boolean; ambienteAtivo: NfseEnvironment }>(
+      '/api/config/ambiente',
+      { ambiente, confirmarProducao },
+    );
+  }
+
+  listNotas(status?: string, search?: string): Observable<{ items: FiscalDocument[]; total: number }> {
+    const params: Record<string, string> = {};
+    if (status && status !== 'todas') params['status'] = status;
+    if (search?.trim()) params['search'] = search.trim();
+    return this.http.get<{ items: FiscalDocument[]; total: number }>('/api/notas', { params });
+  }
+
+  createNota(payload: CreateDocumentPayload): Observable<{ ok: boolean; item: FiscalDocument }> {
+    return this.http.post<{ ok: boolean; item: FiscalDocument }>('/api/notas', payload);
+  }
+
+  emitirNota(id: string): Observable<{ ok: boolean; item: FiscalDocument }> {
+    return this.http.post<{ ok: boolean; item: FiscalDocument }>(`/api/notas/${id}/emitir`, {});
+  }
+
+  cancelarNota(
+    id: string,
+    justificativa: string,
+  ): Observable<{ ok: boolean; item: FiscalDocument }> {
+    return this.http.post<{ ok: boolean; item: FiscalDocument }>(
+      `/api/notas/${id}/cancelar`,
+      { justificativa },
+    );
+  }
+
+  excluirNota(id: string): Observable<{ ok: boolean }> {
+    return this.http.delete<{ ok: boolean }>(`/api/notas/${id}`);
+  }
+
+  consultarParametrosMunicipais(codigoMunicipio: string): Observable<Record<string, unknown>> {
+    return this.http.get<Record<string, unknown>>(`/api/nfse/parametros/${codigoMunicipio}`);
+  }
+}

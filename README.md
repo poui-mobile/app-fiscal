@@ -1,2 +1,33 @@
 # app-fiscal
-Aplicação FrontEnd Fiscal
+
+Frontend da Gestão Fiscal (NFS-e Nacional), feito com **Angular 22 + PO UI** (`@po-ui/ng-components` e `@po-ui/style`).
+
+O backend TypeScript (Hono + Supabase + integração com as APIs do Padrão Nacional da NFS-e) fica no repositório `app-fiscal-api`.
+
+## Telas
+
+- `/` Notas Fiscais: listagem, busca, resumo e ações de emitir, cancelar e excluir rascunho.
+- `/nova` Nova Nota: dados do tomador, itens, alíquota ISS e total em tempo real.
+- `/configuracao` Configuração NFS-e: alternância entre Homologação (produção restrita) e Produção, com confirmação obrigatória para produção.
+
+## Como rodar
+
+1. Suba o backend `app-fiscal-api` na porta 4732 (`npm install && npm run dev`).
+2. Neste repositório:
+
+```bash
+npm install
+npx ng serve --host 127.0.0.1 --port 4731
+```
+
+As chamadas para `/api/*` são redirecionadas ao backend pelo `proxy.conf.json`.
+
+## Build
+
+```bash
+npm run build
+```
+
+## MCP do PO UI
+
+O arquivo `.cursor/mcp.json` configura o servidor MCP oficial do PO UI (`npx -y @po-ui/mcp`).
