@@ -260,7 +260,12 @@ export class NovaNotaComponent implements OnInit {
 
   ngOnInit(): void {
     this.api.getConfig().subscribe({
-      next: (cfg) => this.config.set(cfg),
+      next: (cfg) => {
+        this.config.set(cfg);
+        if (cfg.municipioPadrao) {
+          this.municipalityCode = cfg.municipioPadrao;
+        }
+      },
       error: () => undefined,
     });
   }
@@ -276,7 +281,7 @@ export class NovaNotaComponent implements OnInit {
   customerTaxIdFormatted = '';
   serie = '1';
   dpsNumber: number | null = null;
-  municipalityCode = '3550308';
+  municipalityCode = '3547809';
   serviceCode = '010101';
   issueDate = new Date().toISOString().slice(0, 10);
   taxRatePercent = 5;

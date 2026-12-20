@@ -26,6 +26,7 @@ export interface ApiConfigResponse {
   storageMode: 'supabase' | 'local';
   certificadoConfigurado: boolean;
   certificado?: CertificadoStatus;
+  municipioPadrao?: string;
 }
 
 export interface FiscalItem {
@@ -111,6 +112,15 @@ export class FiscalApiService {
   removerCertificado(): Observable<{ ok: boolean } & CertificadoStatus> {
     return this.http.delete<{ ok: boolean } & CertificadoStatus>(
       '/api/config/certificado',
+    );
+  }
+
+  setMunicipioPadrao(
+    codigoMunicipio: string,
+  ): Observable<{ ok: boolean; municipioPadrao: string }> {
+    return this.http.put<{ ok: boolean; municipioPadrao: string }>(
+      '/api/config/municipio',
+      { codigoMunicipio },
     );
   }
 

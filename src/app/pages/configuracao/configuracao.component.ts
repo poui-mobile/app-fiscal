@@ -150,7 +150,7 @@ import {
       </po-container>
 
       <po-container>
-        <po-divider p-label="Testar Consulta de Parâmetros Municipais" />
+        <po-divider p-label="Município Padrão e Consulta de Parâmetros Municipais" />
         <div class="po-row">
           <po-input
             class="po-md-4"
@@ -158,8 +158,15 @@ import {
             p-label="Código IBGE do Município"
             [(ngModel)]="codigoMunicipio"
           />
-          <div class="po-md-4 po-mt-4">
+          <div class="po-md-8 po-mt-4">
             <po-button
+              p-label="Salvar município padrão"
+              p-kind="primary"
+              [p-loading]="savingMunicipio()"
+              (p-click)="salvarMunicipio()"
+            />
+            <po-button
+              class="po-ml-2"
               p-label="Consultar convênio"
               [p-loading]="testing()"
               (p-click)="testarMunicipio()"
@@ -187,12 +194,13 @@ export class ConfiguracaoComponent implements OnInit {
   readonly saving = signal(false);
   readonly savingCert = signal(false);
   readonly removingCert = signal(false);
+  readonly savingMunicipio = signal(false);
   readonly testing = signal(false);
   readonly paramResult = signal<Record<string, unknown> | null>(null);
 
   selectedEnvironment: NfseEnvironmentName = 'homologacao';
   confirmarProducao = false;
-  codigoMunicipio = '3550308';
+  codigoMunicipio = '3547809';
 
   certFileName = '';
   certPfxBase64 = '';
@@ -213,6 +221,25 @@ export class ConfiguracaoComponent implements OnInit {
         this.config.set(cfg);
         this.selectedEnvironment = cfg.ambienteAtivo.name;
         this.confirmarProducao = cfg.ambienteAtivo.isProduction;
+        if (cfg.municipioPadrao) {
+          this.codigoMunicipio = cfg.municipioPadrao;
+        }
+      },
+    });
+  }
+
+  salvarMunicipio(): void {
+    this.savingMunicipio.set(true);
+    this.api.setMunicipioPadrao(this.codigoMunicipio).subscribe({
+      next: (res) => {
+        this.savingMunicipio.set(false);
+        this.codigoMunicipio = res.municipioPadrao;
+        this.notification.success(`Município padrão salvo: ${res.municipioPadrao}.`);
+        this.loadConfig();
+      },
+      error: (err) => {
+        this.savingMunicipio.set(false);
+        this.notification.error(err?.error?.error ?? 'Erro ao salvar município.');
       },
     });
   }
