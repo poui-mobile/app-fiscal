@@ -47,7 +47,6 @@ interface ItemDraft {
               p-label="Selecionar cliente cadastrado (opcional)"
               p-placeholder="Escolha um cliente pelo CNPJ"
               [p-options]="clienteOptions()"
-              [(ngModel)]="selectedClienteCnpj"
               (p-change)="onClienteSelect($event)"
             />
           </div>
@@ -181,7 +180,6 @@ export class NovaNotaComponent implements OnInit {
   readonly saving = signal(false);
   readonly clienteOptions = signal<PoSelectOption[]>([]);
   private clientesMap = new Map<string, Cliente>();
-  selectedClienteCnpj = '';
 
   customerName = '';
   customerTaxId = '';
