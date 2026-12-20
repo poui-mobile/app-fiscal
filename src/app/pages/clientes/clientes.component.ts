@@ -3,6 +3,7 @@ import { Component, inject, OnInit, signal, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
   PoFieldModule,
+  PoInfoModule,
   PoModalAction,
   PoModalComponent,
   PoModalModule,
@@ -21,16 +22,25 @@ interface ClienteRow {
   cnpjFormatado: string;
   nome: string;
   createdAt: string;
+  updatedAt: string;
 }
 
 @Component({
   selector: 'app-clientes',
   standalone: true,
-  imports: [CommonModule, FormsModule, PoPageModule, PoTableModule, PoModalModule, PoFieldModule],
+  imports: [
+    CommonModule,
+    FormsModule,
+    PoPageModule,
+    PoTableModule,
+    PoModalModule,
+    PoFieldModule,
+    PoInfoModule,
+  ],
   template: `
     <po-page-list
       p-title="Clientes"
-      p-subtitle="Cadastro de clientes (CNPJ e nome) vinculados às notas fiscais"
+      p-subtitle="Cadastro de clientes (CPF/CNPJ e nome) vinculados às notas fiscais"
       [p-actions]="pageActions"
       [p-filter]="filterSettings"
     >
@@ -41,6 +51,23 @@ interface ClienteRow {
         [p-loading]="loading()"
         [p-striped]="true"
       />
+
+      <po-modal
+        #clienteViewModal
+        p-title="Detalhes do Cliente"
+        [p-primary-action]="closeViewAction"
+      >
+        @if (selectedCliente(); as cliente) {
+          <div class="po-row">
+            <po-info class="po-md-5" p-label="CPF / CNPJ" [p-value]="cliente.cnpjFormatado" />
+            <po-info class="po-md-7" p-label="Nome / Razão Social" [p-value]="cliente.nome" />
+          </div>
+          <div class="po-row po-mt-2">
+            <po-info class="po-md-6" p-label="Cadastrado em" [p-value]="formatDateTime(cliente.createdAt)" />
+            <po-info class="po-md-6" p-label="Atualizado em" [p-value]="formatDateTime(cliente.updatedAt)" />
+          </div>
+        }
+      </po-modal>
 
       <po-modal
         #clienteModal
@@ -76,9 +103,11 @@ export class ClientesComponent implements OnInit {
   private readonly notification = inject(PoNotificationService);
 
   @ViewChild('clienteModal', { static: true }) clienteModal!: PoModalComponent;
+  @ViewChild('clienteViewModal', { static: true }) clienteViewModal!: PoModalComponent;
 
   readonly loading = signal(false);
   readonly rows = signal<ClienteRow[]>([]);
+  readonly selectedCliente = signal<ClienteRow | null>(null);
 
   editingCnpj: string | null = null;
   formCnpj = '';
@@ -103,16 +132,21 @@ export class ClientesComponent implements OnInit {
       this.currentSearch = search;
       this.loadData();
     },
-    placeholder: 'Buscar por nome ou CNPJ',
+    placeholder: 'Buscar por nome ou CPF/CNPJ',
   };
 
   readonly columns: PoTableColumn[] = [
-    { property: 'cnpjFormatado', label: 'CNPJ', width: '180px' },
+    { property: 'cnpjFormatado', label: 'CPF / CNPJ', width: '180px' },
     { property: 'nome', label: 'Nome / Razão Social' },
     { property: 'createdAt', label: 'Cadastro', type: 'date', width: '130px' },
   ];
 
   readonly tableActions: PoTableAction[] = [
+    {
+      label: 'Visualizar',
+      icon: 'an an-eye',
+      action: (row: ClienteRow) => this.openViewModal(row),
+    },
     {
       label: 'Editar',
       icon: 'an an-pencil-simple',
@@ -125,6 +159,11 @@ export class ClientesComponent implements OnInit {
       action: (row: ClienteRow) => this.excluir(row),
     },
   ];
+
+  readonly closeViewAction: PoModalAction = {
+    label: 'Fechar',
+    action: () => this.clienteViewModal.close(),
+  };
 
   readonly confirmAction: PoModalAction = {
     label: 'Salvar',
@@ -160,6 +199,7 @@ export class ClientesComponent implements OnInit {
       cnpjFormatado: this.formatCnpj(cliente.cnpj),
       nome: cliente.nome,
       createdAt: cliente.createdAt,
+      updatedAt: cliente.updatedAt,
     };
   }
 
@@ -172,6 +212,18 @@ export class ClientesComponent implements OnInit {
       return digits.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, '$1.$2.$3/$4-$5');
     }
     return cnpj;
+  }
+
+  formatDateTime(iso: string): string {
+    if (!iso) return '-';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return iso;
+    return d.toLocaleString('pt-BR');
+  }
+
+  openViewModal(row: ClienteRow): void {
+    this.selectedCliente.set(row);
+    this.clienteViewModal.open();
   }
 
   openCreateModal(): void {

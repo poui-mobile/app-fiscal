@@ -1,7 +1,13 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, inject, OnInit, signal, ViewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import {
+  PoButtonModule,
+  PoDividerModule,
+  PoInfoModule,
+  PoModalAction,
+  PoModalComponent,
+  PoModalModule,
   PoNotificationService,
   PoPageAction,
   PoPageModule,
@@ -31,10 +37,38 @@ interface NotaRow {
   chaveAcesso: string;
 }
 
+interface ItemViewRow {
+  description: string;
+  quantity: number;
+  unitPriceReais: number;
+  totalReais: number;
+}
+
+function formatCpfCnpj(value: string): string {
+  const digits = (value ?? '').replace(/\D/g, '');
+  if (digits.length === 11) {
+    return digits.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4');
+  }
+  if (digits.length === 14) {
+    return digits.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, '$1.$2.$3/$4-$5');
+  }
+  return value;
+}
+
 @Component({
   selector: 'app-notas',
   standalone: true,
-  imports: [CommonModule, PoPageModule, PoTableModule, PoWidgetModule, PoTagModule],
+  imports: [
+    CommonModule,
+    PoPageModule,
+    PoTableModule,
+    PoWidgetModule,
+    PoTagModule,
+    PoModalModule,
+    PoButtonModule,
+    PoInfoModule,
+    PoDividerModule,
+  ],
   template: `
     <po-page-list
       p-title="Notas Fiscais (NFS-e Nacional)"
@@ -81,6 +115,17 @@ interface NotaRow {
         </div>
       </div>
 
+      <div class="po-row po-mb-2">
+        <div class="po-md-12">
+          <po-button
+            p-label="Nova Nota"
+            p-kind="primary"
+            p-icon="an an-plus"
+            (p-click)="novaNota()"
+          />
+        </div>
+      </div>
+
       <po-table
         [p-columns]="columns"
         [p-items]="rows()"
@@ -88,6 +133,69 @@ interface NotaRow {
         [p-loading]="loading()"
         [p-striped]="true"
       />
+
+      <po-modal
+        #notaViewModal
+        p-title="Detalhes da Nota Fiscal"
+        p-size="lg"
+        [p-primary-action]="closeViewAction"
+      >
+        @if (selectedDoc(); as doc) {
+          <po-divider p-label="Identificação" />
+          <div class="po-row">
+            <po-info class="po-md-3" p-label="Número" [p-value]="padNumber(doc.number)" />
+            <po-info class="po-md-3" p-label="Status" [p-value]="statusLabel(doc.status)" />
+            <po-info
+              class="po-md-3"
+              p-label="Ambiente"
+              [p-value]="doc.environment === 'producao' ? 'Produção' : 'Homologação'"
+            />
+            <po-info class="po-md-3" p-label="Data de Emissão" [p-value]="doc.issueDate" />
+          </div>
+
+          <po-divider p-label="Tomador" />
+          <div class="po-row">
+            <po-info class="po-md-8" p-label="Cliente" [p-value]="doc.customerName" />
+            <po-info
+              class="po-md-4"
+              p-label="CPF / CNPJ"
+              [p-value]="formatDocument(doc.customerTaxId)"
+            />
+          </div>
+
+          <po-divider p-label="Dados Fiscais" />
+          <div class="po-row">
+            <po-info class="po-md-4" p-label="Código IBGE Município" [p-value]="doc.municipalityCode" />
+            <po-info class="po-md-4" p-label="Código Tributação" [p-value]="doc.serviceCode" />
+            <po-info class="po-md-4" p-label="Alíquota ISS" [p-value]="doc.taxRatePercent + '%'" />
+          </div>
+          @if (doc.chaveAcesso || doc.protocolo) {
+            <div class="po-row">
+              <po-info class="po-md-8" p-label="Chave de Acesso NFS-e" [p-value]="doc.chaveAcesso ?? '-'" />
+              <po-info class="po-md-4" p-label="Protocolo" [p-value]="doc.protocolo ?? '-'" />
+            </div>
+          }
+          @if (doc.motivoCancelamento) {
+            <div class="po-row">
+              <po-info class="po-md-12" p-label="Motivo do Cancelamento" [p-value]="doc.motivoCancelamento" />
+            </div>
+          }
+
+          <po-divider p-label="Itens de Serviço" />
+          <po-table
+            [p-columns]="itemColumns"
+            [p-items]="selectedItems()"
+            [p-striped]="true"
+            [p-hide-columns-manager]="true"
+          />
+
+          <div class="po-row po-mt-3">
+            <po-info class="po-md-4" p-label="Subtotal" [p-value]="formatCurrency(doc.subtotalCents)" />
+            <po-info class="po-md-4" p-label="Imposto" [p-value]="formatCurrency(doc.taxCents)" />
+            <po-info class="po-md-4" p-label="Total" [p-value]="formatCurrency(doc.totalCents)" />
+          </div>
+        }
+      </po-modal>
     </po-page-list>
   `,
 })
@@ -96,24 +204,29 @@ export class NotasComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly notification = inject(PoNotificationService);
 
+  @ViewChild('notaViewModal', { static: true }) notaViewModal!: PoModalComponent;
+
   readonly tagInfo = PoTagType.Info;
   readonly tagDanger = PoTagType.Danger;
 
   readonly loading = signal(false);
   readonly config = signal<ApiConfigResponse | null>(null);
   readonly rows = signal<NotaRow[]>([]);
+  readonly selectedDoc = signal<FiscalDocument | null>(null);
+  readonly selectedItems = signal<ItemViewRow[]>([]);
   readonly emittedCount = signal(0);
   readonly draftCount = signal(0);
   readonly cancelledCount = signal(0);
   readonly emittedTotalCents = signal(0);
 
+  private docsById = new Map<string, FiscalDocument>();
   private currentSearch = '';
 
   readonly pageActions: PoPageAction[] = [
     {
       label: 'Nova nota',
       icon: 'an an-plus',
-      action: () => this.router.navigate(['/nova']),
+      action: () => this.novaNota(),
     },
     {
       label: 'Configurar ambiente',
@@ -127,6 +240,11 @@ export class NotasComponent implements OnInit {
     },
   ];
 
+  readonly closeViewAction: PoModalAction = {
+    label: 'Fechar',
+    action: () => this.notaViewModal.close(),
+  };
+
   readonly filterSettings = {
     action: (search: string) => {
       this.currentSearch = search;
@@ -139,7 +257,7 @@ export class NotasComponent implements OnInit {
     { property: 'numeroFormatado', label: 'Nº', width: '90px' },
     { property: 'issueDate', label: 'Emissão', type: 'date', width: '115px' },
     { property: 'customerName', label: 'Tomador' },
-    { property: 'customerTaxId', label: 'CPF/CNPJ', width: '150px' },
+    { property: 'customerTaxId', label: 'CPF/CNPJ', width: '165px' },
     { property: 'environment', label: 'Ambiente', width: '120px' },
     {
       property: 'totalReais',
@@ -161,7 +279,19 @@ export class NotasComponent implements OnInit {
     },
   ];
 
+  readonly itemColumns: PoTableColumn[] = [
+    { property: 'description', label: 'Descrição' },
+    { property: 'quantity', label: 'Qtd.', type: 'number', width: '90px' },
+    { property: 'unitPriceReais', label: 'Valor Unit.', type: 'currency', format: 'BRL', width: '130px' },
+    { property: 'totalReais', label: 'Subtotal', type: 'currency', format: 'BRL', width: '130px' },
+  ];
+
   readonly tableActions: PoTableAction[] = [
+    {
+      label: 'Visualizar',
+      icon: 'an an-eye',
+      action: (row: NotaRow) => this.visualizar(row),
+    },
     {
       label: 'Emitir NFS-e',
       icon: 'an an-paper-plane-tilt',
@@ -187,6 +317,10 @@ export class NotasComponent implements OnInit {
     this.loadData();
   }
 
+  novaNota(): void {
+    this.router.navigate(['/nova']);
+  }
+
   loadData(): void {
     this.loading.set(true);
     this.api.getConfig().subscribe({
@@ -197,6 +331,10 @@ export class NotasComponent implements OnInit {
     this.api.listNotas(undefined, this.currentSearch).subscribe({
       next: (res) => {
         const docs = res.items;
+        this.docsById.clear();
+        for (const doc of docs) {
+          this.docsById.set(doc.id, doc);
+        }
         this.emittedCount.set(docs.filter((d) => d.status === 'emitida').length);
         this.draftCount.set(docs.filter((d) => d.status === 'rascunho').length);
         this.cancelledCount.set(docs.filter((d) => d.status === 'cancelada').length);
@@ -215,13 +353,28 @@ export class NotasComponent implements OnInit {
     });
   }
 
+  private visualizar(row: NotaRow): void {
+    const doc = this.docsById.get(row.id);
+    if (!doc) return;
+    this.selectedDoc.set(doc);
+    this.selectedItems.set(
+      (doc.items ?? []).map((item) => ({
+        description: item.description,
+        quantity: item.quantity,
+        unitPriceReais: item.unitPriceCents / 100,
+        totalReais: (item.quantity * item.unitPriceCents) / 100,
+      })),
+    );
+    this.notaViewModal.open();
+  }
+
   private toRow(doc: FiscalDocument): NotaRow {
     return {
       id: doc.id,
-      numeroFormatado: String(doc.number).padStart(6, '0'),
+      numeroFormatado: this.padNumber(doc.number),
       issueDate: doc.issueDate,
       customerName: doc.customerName,
-      customerTaxId: doc.customerTaxId,
+      customerTaxId: formatCpfCnpj(doc.customerTaxId),
       environment: doc.environment === 'producao' ? 'Produção' : 'Homologação',
       totalReais: doc.totalCents / 100,
       status: doc.status,
@@ -264,6 +417,20 @@ export class NotasComponent implements OnInit {
         this.notification.error(err?.error?.error ?? 'Erro ao excluir rascunho.');
       },
     });
+  }
+
+  padNumber(num: number): string {
+    return String(num).padStart(6, '0');
+  }
+
+  statusLabel(status: string): string {
+    if (status === 'emitida') return 'Emitida';
+    if (status === 'cancelada') return 'Cancelada';
+    return 'Rascunho';
+  }
+
+  formatDocument(value: string): string {
+    return formatCpfCnpj(value);
   }
 
   formatCurrency(cents: number): string {
