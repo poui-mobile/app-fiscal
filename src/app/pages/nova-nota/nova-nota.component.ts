@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import {
@@ -9,9 +9,10 @@ import {
   PoFieldModule,
   PoNotificationService,
   PoPageModule,
+  PoSelectOption,
 } from '@po-ui/ng-components';
 
-import { FiscalApiService } from '../../services/fiscal-api.service';
+import { Cliente, FiscalApiService } from '../../services/fiscal-api.service';
 
 interface ItemDraft {
   description: string;
@@ -38,6 +39,19 @@ interface ItemDraft {
     >
       <po-container class="po-mb-3">
         <po-divider p-label="Dados do Tomador" />
+        @if (clienteOptions().length > 0) {
+          <div class="po-row po-mb-2">
+            <po-select
+              class="po-md-6"
+              name="clienteSelecionado"
+              p-label="Selecionar cliente cadastrado (opcional)"
+              p-placeholder="Escolha um cliente pelo CNPJ"
+              [p-options]="clienteOptions()"
+              [(ngModel)]="selectedClienteCnpj"
+              (p-change)="onClienteSelect($event)"
+            />
+          </div>
+        }
         <div class="po-row">
           <po-input
             class="po-md-6"
@@ -159,12 +173,15 @@ interface ItemDraft {
     </po-page-default>
   `,
 })
-export class NovaNotaComponent {
+export class NovaNotaComponent implements OnInit {
   private readonly api = inject(FiscalApiService);
   private readonly router = inject(Router);
   private readonly notification = inject(PoNotificationService);
 
   readonly saving = signal(false);
+  readonly clienteOptions = signal<PoSelectOption[]>([]);
+  private clientesMap = new Map<string, Cliente>();
+  selectedClienteCnpj = '';
 
   customerName = '';
   customerTaxId = '';
@@ -173,6 +190,32 @@ export class NovaNotaComponent {
   issueDate = new Date().toISOString().slice(0, 10);
   taxRatePercent = 5;
   items: ItemDraft[] = [{ description: '', quantity: 1, unitPrice: 0 }];
+
+  ngOnInit(): void {
+    this.api.listClientes().subscribe({
+      next: (res) => {
+        this.clientesMap.clear();
+        for (const c of res.items) {
+          this.clientesMap.set(c.cnpj, c);
+        }
+        this.clienteOptions.set(
+          res.items.map((c) => ({
+            label: `${c.nome} (${c.cnpj.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, '$1.$2.$3/$4-$5')})`,
+            value: c.cnpj,
+          })),
+        );
+      },
+      error: () => undefined,
+    });
+  }
+
+  onClienteSelect(cnpj: string): void {
+    const cliente = this.clientesMap.get(cnpj);
+    if (cliente) {
+      this.customerName = cliente.nome;
+      this.customerTaxId = cliente.cnpj;
+    }
+  }
 
   get subtotalCents(): number {
     return this.items.reduce(

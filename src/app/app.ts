@@ -13,6 +13,7 @@ export class App {
   readonly menus: PoMenuItem[] = [
     { label: 'Notas Fiscais', link: '/', icon: 'an an-file-text', shortLabel: 'Notas' },
     { label: 'Nova Nota', link: '/nova', icon: 'an an-plus-circle', shortLabel: 'Nova' },
+    { label: 'Clientes', link: '/clientes', icon: 'an an-users', shortLabel: 'Clientes' },
     {
       label: 'Configuração NFS-e',
       link: '/configuracao',

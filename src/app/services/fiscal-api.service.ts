@@ -26,12 +26,20 @@ export interface FiscalItem {
   unitPriceCents: number;
 }
 
+export interface Cliente {
+  cnpj: string;
+  nome: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface FiscalDocument {
   id: string;
   number: number;
   environment: NfseEnvironmentName;
   customerName: string;
   customerTaxId: string;
+  clienteCnpj: string | null;
   municipalityCode: string;
   serviceCode: string;
   issueDate: string;
@@ -108,5 +116,23 @@ export class FiscalApiService {
 
   consultarParametrosMunicipais(codigoMunicipio: string): Observable<Record<string, unknown>> {
     return this.http.get<Record<string, unknown>>(`/api/nfse/parametros/${codigoMunicipio}`);
+  }
+
+  listClientes(search?: string): Observable<{ items: Cliente[]; total: number }> {
+    const params: Record<string, string> = {};
+    if (search?.trim()) params['search'] = search.trim();
+    return this.http.get<{ items: Cliente[]; total: number }>('/api/clientes', { params });
+  }
+
+  createCliente(payload: { cnpj: string; nome: string }): Observable<{ ok: boolean; item: Cliente }> {
+    return this.http.post<{ ok: boolean; item: Cliente }>('/api/clientes', payload);
+  }
+
+  updateCliente(cnpj: string, nome: string): Observable<{ ok: boolean; item: Cliente }> {
+    return this.http.put<{ ok: boolean; item: Cliente }>(`/api/clientes/${cnpj}`, { nome });
+  }
+
+  deleteCliente(cnpj: string): Observable<{ ok: boolean }> {
+    return this.http.delete<{ ok: boolean }>(`/api/clientes/${cnpj}`);
   }
 }
