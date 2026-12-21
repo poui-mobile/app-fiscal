@@ -166,7 +166,10 @@ function formatCpfCnpj(value: string): string {
           <po-divider p-label="Dados Fiscais" />
           <div class="po-row">
             <po-info class="po-md-4" p-label="Código IBGE Município" [p-value]="doc.municipalityCode" />
-            <po-info class="po-md-4" p-label="Código Tributação" [p-value]="doc.serviceCode" />
+            <po-info class="po-md-4" p-label="Código Tributação" [p-value]="formatServiceCode(doc.serviceCode)" />
+            @if (doc.serviceDescription) {
+              <po-info class="po-md-12" p-label="Descrição do serviço" [p-value]="doc.serviceDescription" />
+            }
             <po-info class="po-md-4" p-label="Alíquota ISS" [p-value]="doc.taxRatePercent + '%'" />
           </div>
           @if (doc.chaveAcesso || doc.protocolo) {
@@ -442,6 +445,12 @@ export class NotasComponent implements OnInit {
 
   formatDocument(value: string): string {
     return formatCpfCnpj(value);
+  }
+
+  formatServiceCode(value: string): string {
+    const digits = (value ?? '').replace(/\D/g, '');
+    if (digits.length !== 6) return value || '-';
+    return `${digits} (${digits.slice(0, 2)}.${digits.slice(2, 4)}.${digits.slice(4, 6)})`;
   }
 
   formatCurrency(cents: number): string {

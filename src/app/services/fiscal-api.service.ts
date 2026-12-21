@@ -52,6 +52,12 @@ export interface FiscalDocument {
   clienteCnpj: string | null;
   municipalityCode: string;
   serviceCode: string;
+  serviceDescription?: string | null;
+  customerPostalCode?: string | null;
+  customerStreet?: string | null;
+  customerNumber?: string | null;
+  customerDistrict?: string | null;
+  customerMunicipalityCode?: string | null;
   issueDate: string;
   items: FiscalItem[];
   taxRatePercent: number;
@@ -68,6 +74,14 @@ export interface FiscalDocument {
   updatedAt: string;
 }
 
+export interface CodigoTributacaoNacional {
+  codigo: string;
+  item: string;
+  subitem: string;
+  desdobro: string;
+  descricao: string;
+}
+
 export interface CreateDocumentPayload {
   number?: number;
   serie?: string;
@@ -75,6 +89,12 @@ export interface CreateDocumentPayload {
   customerTaxId: string;
   municipalityCode: string;
   serviceCode: string;
+  serviceDescription?: string;
+  customerPostalCode?: string;
+  customerStreet?: string;
+  customerNumber?: string;
+  customerDistrict?: string;
+  customerMunicipalityCode?: string;
   issueDate: string;
   taxRatePercent: number;
   items: { description: string; quantity: number; unitPrice: number }[];
@@ -151,6 +171,25 @@ export class FiscalApiService {
 
   excluirNota(id: string): Observable<{ ok: boolean }> {
     return this.http.delete<{ ok: boolean }>(`/api/notas/${id}`);
+  }
+
+  listCodigosTributacao(
+    search?: string,
+  ): Observable<{ items: CodigoTributacaoNacional[]; total: number }> {
+    const params: Record<string, string> = {};
+    if (search?.trim()) params['search'] = search.trim();
+    return this.http.get<{ items: CodigoTributacaoNacional[]; total: number }>(
+      '/api/nfse/codigos-tributacao',
+      { params },
+    );
+  }
+
+  getCodigoTributacao(
+    codigo: string,
+  ): Observable<{ ok: boolean; item: CodigoTributacaoNacional }> {
+    return this.http.get<{ ok: boolean; item: CodigoTributacaoNacional }>(
+      `/api/nfse/codigos-tributacao/${codigo}`,
+    );
   }
 
   consultarParametrosMunicipais(codigoMunicipio: string): Observable<Record<string, unknown>> {

@@ -21,6 +21,7 @@ import { map, Observable } from 'rxjs';
 import {
   ApiConfigResponse,
   Cliente,
+  CodigoTributacaoNacional,
   FiscalApiService,
 } from '../../services/fiscal-api.service';
 
@@ -34,6 +35,16 @@ interface ClienteLookupItem extends Cliente {
   cnpjFormatted: string;
 }
 
+interface CodigoLookupItem extends CodigoTributacaoNacional {
+  codigoFormatado: string;
+  label: string;
+}
+
+function formatCodigoTributacao(codigo: string): string {
+  const digits = codigo.replace(/\D/g, '').padStart(6, '0').slice(-6);
+  return `${digits.slice(0, 2)}.${digits.slice(2, 4)}.${digits.slice(4, 6)}`;
+}
+
 function formatCnpj(cnpj: string): string {
   const digits = cnpj.replace(/\D/g, '');
   if (digits.length === 11) {
@@ -43,6 +54,34 @@ function formatCnpj(cnpj: string): string {
     return digits.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, '$1.$2.$3/$4-$5');
   }
   return cnpj;
+}
+
+@Injectable({ providedIn: 'root' })
+export class CodigoTributacaoLookupService implements PoLookupFilter {
+  private readonly api = inject(FiscalApiService);
+
+  getFilteredItems(params: PoLookupFilteredItemsParams): Observable<PoLookupResponseApi> {
+    return this.api.listCodigosTributacao(params.filter).pipe(
+      map((res) => ({
+        items: res.items.map((item) => this.toLookupItem(item)),
+        hasNext: false,
+      })),
+    );
+  }
+
+  getObjectByValue(value: string): Observable<CodigoLookupItem> {
+    const digits = String(value ?? '').replace(/\D/g, '').padStart(6, '0').slice(-6);
+    return this.api.getCodigoTributacao(digits).pipe(map((res) => this.toLookupItem(res.item)));
+  }
+
+  private toLookupItem(item: CodigoTributacaoNacional): CodigoLookupItem {
+    const codigoFormatado = formatCodigoTributacao(item.codigo);
+    return {
+      ...item,
+      codigoFormatado,
+      label: `${item.codigo} — ${item.descricao}`,
+    };
+  }
 }
 
 @Injectable({ providedIn: 'root' })
@@ -136,6 +175,48 @@ export class ClienteLookupService implements PoLookupFilter {
             [(ngModel)]="issueDate"
           />
         </div>
+        <div class="po-row">
+          <po-input
+            class="po-md-2"
+            name="customerPostalCode"
+            p-label="CEP do tomador"
+            p-placeholder="00000-000"
+            [p-required]="true"
+            [(ngModel)]="customerPostalCode"
+          />
+          <po-input
+            class="po-md-5"
+            name="customerStreet"
+            p-label="Logradouro"
+            p-placeholder="Avenida ou rua"
+            [p-required]="true"
+            [(ngModel)]="customerStreet"
+          />
+          <po-input
+            class="po-md-2"
+            name="customerNumber"
+            p-label="Número"
+            [p-required]="true"
+            [(ngModel)]="customerNumber"
+          />
+          <po-input
+            class="po-md-3"
+            name="customerDistrict"
+            p-label="Bairro"
+            [p-required]="true"
+            [(ngModel)]="customerDistrict"
+          />
+        </div>
+        <div class="po-row">
+          <po-input
+            class="po-md-3"
+            name="customerMunicipalityCode"
+            p-label="Município do tomador (IBGE)"
+            p-placeholder="3549904"
+            [p-required]="true"
+            [(ngModel)]="customerMunicipalityCode"
+          />
+        </div>
 
         <div class="po-row">
           <po-input
@@ -156,21 +237,56 @@ export class ClienteLookupService implements PoLookupFilter {
             class="po-md-3"
             name="municipalityCode"
             p-label="Código IBGE Município"
-            p-placeholder="3550308"
+            p-placeholder="3547809"
             [(ngModel)]="municipalityCode"
-          />
-          <po-input
-            class="po-md-3"
-            name="serviceCode"
-            p-label="Código Tributação Nacional"
-            p-placeholder="010101"
-            [(ngModel)]="serviceCode"
           />
           <po-number
             class="po-md-2"
             name="taxRatePercent"
             p-label="Alíquota ISS (%)"
             [(ngModel)]="taxRatePercent"
+          />
+        </div>
+        <div class="po-row">
+          <po-lookup
+            class="po-md-12"
+            name="serviceCode"
+            p-label="Código Tributação Nacional"
+            p-placeholder="Pesquise por código ou descrição do serviço"
+            p-field-label="label"
+            p-field-value="codigo"
+            [p-columns]="codigoColumns"
+            [p-filter-service]="codigoLookupService"
+            [p-required]="true"
+            [p-literals]="{
+              modalTitle: 'Selecionar código de tributação nacional',
+              modalPlaceholder: 'Buscar por código ou descrição do serviço',
+              modalPrimaryActionLabel: 'Selecionar',
+              modalSecondaryActionLabel: 'Cancelar'
+            }"
+            [(ngModel)]="serviceCode"
+            (p-selected)="onCodigoSelected($event)"
+            (p-change)="onCodigoChange($event)"
+          />
+        </div>
+        @if (serviceCodeDescription) {
+          <div class="po-row">
+            <div class="po-md-12">
+              <p class="po-font-text-small">
+                Código nacional: <strong>{{ serviceCode }}</strong> — {{ serviceCodeDescription }}
+              </p>
+            </div>
+          </div>
+        }
+        <div class="po-row">
+          <po-textarea
+            class="po-md-12"
+            name="serviceDescription"
+            p-label="Descrição do serviço (xDescServ)"
+            p-placeholder="Descrição que será enviada na DPS"
+            [p-rows]="3"
+            [p-required]="true"
+            [(ngModel)]="serviceDescription"
           />
         </div>
       </po-container>
@@ -183,8 +299,7 @@ export class ClienteLookupService implements PoLookupFilter {
             <po-input
               class="po-md-6"
               [name]="'desc-' + $index"
-              p-label="Descrição"
-              [p-required]="true"
+              p-label="Descrição do item"
               [(ngModel)]="item.description"
             />
             <po-number
@@ -251,6 +366,7 @@ export class NovaNotaComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly notification = inject(PoNotificationService);
   readonly clienteLookupService = inject(ClienteLookupService);
+  readonly codigoLookupService = inject(CodigoTributacaoLookupService);
 
   readonly tagInfo = PoTagType.Info;
   readonly tagDanger = PoTagType.Danger;
@@ -275,6 +391,12 @@ export class NovaNotaComponent implements OnInit {
     { property: 'nome', label: 'Nome / Razão Social' },
   ];
 
+  readonly codigoColumns: PoLookupColumn[] = [
+    { property: 'codigo', label: 'Código', width: '110px' },
+    { property: 'codigoFormatado', label: 'Item LC 116', width: '120px' },
+    { property: 'descricao', label: 'Descrição' },
+  ];
+
   selectedClienteCnpj = '';
   customerName = '';
   customerTaxId = '';
@@ -283,8 +405,15 @@ export class NovaNotaComponent implements OnInit {
   dpsNumber: number | null = null;
   municipalityCode = '3547809';
   serviceCode = '010101';
+  serviceCodeDescription = 'Análise e desenvolvimento de sistemas.';
+  serviceDescription = '';
+  customerPostalCode = '';
+  customerStreet = '';
+  customerNumber = '';
+  customerDistrict = '';
+  customerMunicipalityCode = '';
   issueDate = new Date().toISOString().slice(0, 10);
-  taxRatePercent = 5;
+  taxRatePercent = 0;
   items: ItemDraft[] = [{ description: '', quantity: 1, unitPrice: 0 }];
 
   onClienteSelected(cliente: ClienteLookupItem | null): void {
@@ -304,6 +433,22 @@ export class NovaNotaComponent implements OnInit {
       this.customerName = '';
       this.customerTaxId = '';
       this.customerTaxIdFormatted = '';
+    }
+  }
+
+  onCodigoSelected(item: CodigoLookupItem | null): void {
+    if (!item) {
+      this.serviceCode = '';
+      this.serviceCodeDescription = '';
+      return;
+    }
+    this.serviceCode = item.codigo;
+    this.serviceCodeDescription = item.descricao;
+  }
+
+  onCodigoChange(codigo: string): void {
+    if (!codigo) {
+      this.serviceCodeDescription = '';
     }
   }
 
@@ -333,6 +478,14 @@ export class NovaNotaComponent implements OnInit {
       this.notification.warning('Selecione um cliente cadastrado antes de salvar.');
       return;
     }
+    if (!this.serviceCode) {
+      this.notification.warning('Selecione um código de tributação nacional da lista oficial.');
+      return;
+    }
+    if (!this.serviceDescription.trim()) {
+      this.notification.warning('Informe a descrição do serviço.');
+      return;
+    }
 
     this.saving.set(true);
     const normalizedDate = String(this.issueDate).slice(0, 10);
@@ -346,10 +499,16 @@ export class NovaNotaComponent implements OnInit {
         customerTaxId: this.customerTaxId,
         municipalityCode: this.municipalityCode,
         serviceCode: this.serviceCode,
+        serviceDescription: this.serviceDescription,
+        customerPostalCode: this.customerPostalCode,
+        customerStreet: this.customerStreet,
+        customerNumber: this.customerNumber,
+        customerDistrict: this.customerDistrict,
+        customerMunicipalityCode: this.customerMunicipalityCode,
         issueDate: normalizedDate,
         taxRatePercent: Number(this.taxRatePercent) || 0,
         items: this.items.map((item) => ({
-          description: item.description,
+          description: item.description.trim() || this.serviceDescription.trim(),
           quantity: Number(item.quantity) || 0,
           unitPrice: Number(item.unitPrice) || 0,
         })),
