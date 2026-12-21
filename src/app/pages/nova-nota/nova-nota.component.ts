@@ -447,7 +447,7 @@ export class NovaNotaComponent implements OnInit {
   customerNumber = '';
   customerDistrict = '';
   customerMunicipalityCode = '';
-  issueDate = new Date().toISOString().slice(0, 10);
+  issueDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
   taxRatePercent = 0;
   items: ItemDraft[] = [{ description: '', quantity: 1, unitPrice: 0 }];
 

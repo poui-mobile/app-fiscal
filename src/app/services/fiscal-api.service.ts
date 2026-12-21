@@ -92,6 +92,7 @@ export interface FiscalDocument {
   modoSimulado: boolean;
   motivoCancelamento: string | null;
   xmlTransmissao: string | null;
+  erroTransmissao: string | null;
   createdAt: string;
   updatedAt: string;
 }
