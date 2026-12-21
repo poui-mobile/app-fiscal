@@ -1,9 +1,11 @@
 import { CommonModule } from '@angular/common';
 import { Component, inject, OnInit, signal, ViewChild } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import {
   PoButtonModule,
   PoDividerModule,
+  PoFieldModule,
   PoInfoModule,
   PoModalAction,
   PoModalComponent,
@@ -18,6 +20,12 @@ import {
   PoTagType,
   PoWidgetModule,
 } from '@po-ui/ng-components';
+
+import {
+  ORDENACAO_OPTIONS,
+  OrdenacaoNotas,
+  toIsoDate,
+} from '../../nota-list-filters';
 
 import {
   ApiConfigResponse,
@@ -60,12 +68,14 @@ function formatCpfCnpj(value: string): string {
   standalone: true,
   imports: [
     CommonModule,
+    FormsModule,
     PoPageModule,
     PoTableModule,
     PoWidgetModule,
     PoTagModule,
     PoModalModule,
     PoButtonModule,
+    PoFieldModule,
     PoInfoModule,
     PoDividerModule,
   ],
@@ -122,6 +132,51 @@ function formatCpfCnpj(value: string): string {
             p-kind="primary"
             p-icon="an an-plus"
             (p-click)="novaNota()"
+          />
+          <po-button
+            class="po-ml-1"
+            p-label="Carregar Api"
+            p-kind="secondary"
+            p-icon="an an-download-simple"
+            [p-loading]="carregandoApi()"
+            [p-disabled]="loading() || carregandoApi()"
+            (p-click)="carregarApi()"
+          />
+        </div>
+      </div>
+
+      <div class="po-row po-mb-2">
+        <po-datepicker
+          class="po-md-3 po-sm-6 po-mb-2"
+          name="dataInicial"
+          p-label="Data inicial"
+          p-placeholder="Emissão a partir de"
+          [ngModel]="dataInicial()"
+          (ngModelChange)="alterarDataInicial($event)"
+        />
+        <po-datepicker
+          class="po-md-3 po-sm-6 po-mb-2"
+          name="dataFinal"
+          p-label="Data final"
+          p-placeholder="Emissão até"
+          [ngModel]="dataFinal()"
+          (ngModelChange)="alterarDataFinal($event)"
+        />
+        <po-select
+          class="po-md-4 po-sm-12 po-mb-2"
+          name="ordenacao"
+          p-label="Ordenar por"
+          [p-options]="ordenacaoOptions"
+          [ngModel]="ordenacao()"
+          (ngModelChange)="alterarOrdenacao($event)"
+        />
+        <div class="po-md-2 po-sm-12 po-mb-2">
+          <po-button
+            class="po-mt-3"
+            p-label="Limpar datas"
+            p-kind="secondary"
+            [p-disabled]="!dataInicial() && !dataFinal()"
+            (p-click)="limparDatas()"
           />
         </div>
       </div>
@@ -266,6 +321,7 @@ export class NotasComponent implements OnInit {
   readonly tagDanger = PoTagType.Danger;
 
   readonly loading = signal(false);
+  readonly carregandoApi = signal(false);
   readonly config = signal<ApiConfigResponse | null>(null);
   readonly rows = signal<NotaRow[]>([]);
   readonly page = signal(1);
@@ -283,6 +339,10 @@ export class NotasComponent implements OnInit {
 
   private docsById = new Map<string, FiscalDocument>();
   private currentSearch = '';
+  readonly dataInicial = signal('');
+  readonly dataFinal = signal('');
+  readonly ordenacao = signal<OrdenacaoNotas>('emissao_numero');
+  readonly ordenacaoOptions = ORDENACAO_OPTIONS;
 
   readonly pageActions: PoPageAction[] = [
     {
@@ -390,6 +450,25 @@ export class NotasComponent implements OnInit {
     this.router.navigate(['/nova']);
   }
 
+  carregarApi(): void {
+    this.carregandoApi.set(true);
+    this.api.carregarNotasEmitidas().subscribe({
+      next: (res) => {
+        this.carregandoApi.set(false);
+        const truncado = res.truncado ? ' A leitura parou no limite de lotes do ADN.' : '';
+        this.notification.success(
+          `${res.inseridas} nota(s) inserida(s), ${res.ignoradas} já existente(s), de ${res.lidas} emitida(s) lida(s).${truncado}`,
+        );
+        this.page.set(1);
+        this.loadData();
+      },
+      error: (err) => {
+        this.carregandoApi.set(false);
+        this.notification.error(err?.error?.error ?? 'Não foi possível carregar as notas emitidas da API.');
+      },
+    });
+  }
+
   loadData(): void {
     this.loading.set(true);
     this.api.getConfig().subscribe({
@@ -397,7 +476,13 @@ export class NotasComponent implements OnInit {
       error: () => undefined,
     });
 
-    this.api.listNotas(undefined, this.currentSearch, this.page(), this.pageSize).subscribe({
+    this.api
+      .listNotas(undefined, this.currentSearch, this.page(), this.pageSize, {
+        dataInicial: this.dataInicial() || undefined,
+        dataFinal: this.dataFinal() || undefined,
+        ordenacao: this.ordenacao(),
+      })
+      .subscribe({
       next: (res) => {
         const docs = res.items;
         this.docsById.clear();
@@ -426,6 +511,40 @@ export class NotasComponent implements OnInit {
   irParaPagina(page: number): void {
     if (page < 1 || page > this.totalPages()) return;
     this.page.set(page);
+    this.loadData();
+  }
+
+  alterarDataInicial(value: unknown): void {
+    this.dataInicial.set(toIsoDate(value));
+    this.aplicarFiltroDatas();
+  }
+
+  alterarDataFinal(value: unknown): void {
+    this.dataFinal.set(toIsoDate(value));
+    this.aplicarFiltroDatas();
+  }
+
+  alterarOrdenacao(value: unknown): void {
+    this.ordenacao.set(value === 'emissao_numero' ? 'emissao_numero' : 'numero');
+    this.page.set(1);
+    this.loadData();
+  }
+
+  limparDatas(): void {
+    this.dataInicial.set('');
+    this.dataFinal.set('');
+    this.page.set(1);
+    this.loadData();
+  }
+
+  private aplicarFiltroDatas(): void {
+    const inicial = this.dataInicial();
+    const final = this.dataFinal();
+    if (inicial && final && inicial > final) {
+      this.notification.error('A data inicial não pode ser posterior à data final.');
+      return;
+    }
+    this.page.set(1);
     this.loadData();
   }
 

@@ -1,9 +1,11 @@
 import { CommonModule } from '@angular/common';
 import { Component, inject, OnInit, signal, ViewChild } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import {
   PoButtonModule,
   PoDividerModule,
+  PoFieldModule,
   PoInfoModule,
   PoModalAction,
   PoModalComponent,
@@ -18,6 +20,14 @@ import {
   PoTagType,
   PoWidgetModule,
 } from '@po-ui/ng-components';
+
+import {
+  dentroDoPeriodo,
+  ORDENACAO_OPTIONS,
+  OrdenacaoNotas,
+  ordenarPorEmissaoENumero,
+  toIsoDate,
+} from '../../nota-list-filters';
 
 import {
   ApiConfigResponse,
@@ -51,12 +61,14 @@ function formatCpfCnpj(value: string): string {
   standalone: true,
   imports: [
     CommonModule,
+    FormsModule,
     PoPageModule,
     PoTableModule,
     PoWidgetModule,
     PoTagModule,
     PoModalModule,
     PoButtonModule,
+    PoFieldModule,
     PoInfoModule,
     PoDividerModule,
   ],
@@ -109,6 +121,10 @@ function formatCpfCnpj(value: string): string {
         <div class="po-mb-2 po-font-text">
           Nenhuma nota recebida foi localizada para o certificado ativo neste ambiente.
         </div>
+      } @else if (!loading() && totalGeral() > 0 && total() === 0) {
+        <div class="po-mb-2 po-font-text">
+          Nenhuma nota recebida corresponde ao período ou à busca informados.
+        </div>
       }
 
       @if (truncado()) {
@@ -116,6 +132,42 @@ function formatCpfCnpj(value: string): string {
           A consulta parou no limite de lotes do ADN. Ainda podem existir documentos posteriores ao NSU {{ ultimoNsu() }}.
         </div>
       }
+
+      <div class="po-row po-mb-2">
+        <po-datepicker
+          class="po-md-3 po-sm-6 po-mb-2"
+          name="dataInicial"
+          p-label="Data inicial"
+          p-placeholder="Emissão a partir de"
+          [ngModel]="dataInicial()"
+          (ngModelChange)="alterarDataInicial($event)"
+        />
+        <po-datepicker
+          class="po-md-3 po-sm-6 po-mb-2"
+          name="dataFinal"
+          p-label="Data final"
+          p-placeholder="Emissão até"
+          [ngModel]="dataFinal()"
+          (ngModelChange)="alterarDataFinal($event)"
+        />
+        <po-select
+          class="po-md-4 po-sm-12 po-mb-2"
+          name="ordenacao"
+          p-label="Ordenar por"
+          [p-options]="ordenacaoOptions"
+          [ngModel]="ordenacao()"
+          (ngModelChange)="alterarOrdenacao($event)"
+        />
+        <div class="po-md-2 po-sm-12 po-mb-2">
+          <po-button
+            class="po-mt-3"
+            p-label="Limpar datas"
+            p-kind="secondary"
+            [p-disabled]="!dataInicial() && !dataFinal()"
+            (p-click)="limparDatas()"
+          />
+        </div>
+      </div>
 
       <po-table
         [p-columns]="columns"
@@ -221,6 +273,10 @@ export class RecebidasComponent implements OnInit {
 
   private notas: NotaRecebida[] = [];
   private currentSearch = '';
+  readonly dataInicial = signal('');
+  readonly dataFinal = signal('');
+  readonly ordenacao = signal<OrdenacaoNotas>('emissao_numero');
+  readonly ordenacaoOptions = ORDENACAO_OPTIONS;
 
   readonly pageActions: PoPageAction[] = [
     {
@@ -345,21 +401,61 @@ export class RecebidasComponent implements OnInit {
     this.applyPage();
   }
 
+  alterarDataInicial(value: unknown): void {
+    this.dataInicial.set(toIsoDate(value));
+    this.aplicarFiltroDatas();
+  }
+
+  alterarDataFinal(value: unknown): void {
+    this.dataFinal.set(toIsoDate(value));
+    this.aplicarFiltroDatas();
+  }
+
+  alterarOrdenacao(value: unknown): void {
+    this.ordenacao.set(value === 'numero' ? 'numero' : 'emissao_numero');
+    this.page.set(1);
+    this.applyPage();
+  }
+
+  limparDatas(): void {
+    this.dataInicial.set('');
+    this.dataFinal.set('');
+    this.page.set(1);
+    this.applyPage();
+  }
+
+  private aplicarFiltroDatas(): void {
+    const inicial = this.dataInicial();
+    const final = this.dataFinal();
+    if (inicial && final && inicial > final) {
+      this.notification.error('A data inicial não pode ser posterior à data final.');
+      return;
+    }
+    this.page.set(1);
+    this.applyPage();
+  }
+
   private applyPage(): void {
     const search = this.currentSearch.trim().toLowerCase();
     const digits = search.replace(/\D/g, '');
-    const filtradas = this.notas.filter((nota) => {
-      if (!search) return true;
-      const haystack = [
-        nota.prestadorNome,
-        nota.prestadorDocumento,
-        nota.numero,
-        nota.chaveAcesso,
-      ]
-        .join(' ')
-        .toLowerCase();
-      return haystack.includes(search) || (digits.length > 0 && haystack.replace(/\D/g, '').includes(digits));
-    });
+    const filtradas = ordenarPorEmissaoENumero(
+      this.notas.filter((nota) => {
+        if (!dentroDoPeriodo(nota.dataEmissao, this.dataInicial(), this.dataFinal())) return false;
+        if (!search) return true;
+        const haystack = [
+          nota.prestadorNome,
+          nota.prestadorDocumento,
+          nota.numero,
+          nota.chaveAcesso,
+        ]
+          .join(' ')
+          .toLowerCase();
+        return haystack.includes(search) || (digits.length > 0 && haystack.replace(/\D/g, '').includes(digits));
+      }),
+      this.ordenacao(),
+      (nota) => nota.dataEmissao,
+      (nota) => nota.numero,
+    );
 
     const total = filtradas.length;
     const totalPages = Math.max(1, Math.ceil(total / this.pageSize));

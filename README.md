@@ -6,8 +6,8 @@ O backend TypeScript (Hono + Supabase + integração com as APIs do Padrão Naci
 
 ## Telas
 
-- `/emitidas` Notas de Serviço / Emitidas: listagem paginada (de/até), busca, resumo e ações de emitir, imprimir DANFSE, cancelar e excluir rascunho. A visualização mostra o XML de transmissão, o XML de retorno e o erro da transmissão. A DANFSE de nota cancelada é gerada com situação cancelada. A rota `/` redireciona para `/emitidas`.
-- `/recebidas` Notas de Serviço / Recebidas: consulta no ADN, com o certificado ativo, as NFS-e em que o titular do certificado é o tomador. A tela mostra prestador, valor, situação e o XML da nota.
+- `/emitidas` Notas de Serviço / Emitidas: listagem paginada (de/até), busca, filtro por data inicial e final de emissão, ordenação por emissão e número ou só pelo número, resumo e ações de emitir, imprimir DANFSE, cancelar e excluir rascunho. O botão Carregar Api lê as notas emitidas do ambiente configurado e insere as que ainda não estão na tabela. A visualização mostra o XML de transmissão, o XML de retorno e o erro da transmissão. A DANFSE de nota cancelada é gerada com situação cancelada. A rota `/` redireciona para `/emitidas`.
+- `/recebidas` Notas de Serviço / Recebidas: consulta no ADN, com o certificado ativo, as NFS-e em que o titular do certificado é o tomador. A tela mostra prestador, valor, situação e o XML da nota, com filtro por data de emissão e as mesmas opções de ordenação.
 - `/clientes` Clientes: cadastro paginado com CEP, logradouro, número, bairro e município.
 - `/nova` Nova Nota: lookup de cliente e dos municípios do tomador e do prestador. Ao selecionar o cliente, o endereço é preenchido.
 - `/configuracao` Configuração NFS-e: alternância entre Homologação (produção restrita) e Produção, com confirmação obrigatória para produção.

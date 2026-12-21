@@ -180,6 +180,28 @@ export class FiscalApiService {
     );
   }
 
+  carregarNotasEmitidas(): Observable<{
+    ok: boolean;
+    ambiente: NfseEnvironmentName;
+    documentoCertificado: string;
+    lidas: number;
+    inseridas: number;
+    ignoradas: number;
+    ultimoNsu: number;
+    truncado: boolean;
+  }> {
+    return this.http.post<{
+      ok: boolean;
+      ambiente: NfseEnvironmentName;
+      documentoCertificado: string;
+      lidas: number;
+      inseridas: number;
+      ignoradas: number;
+      ultimoNsu: number;
+      truncado: boolean;
+    }>('/api/notas/carregar-api', {});
+  }
+
   listNotasRecebidas(): Observable<{
     ok: boolean;
     documentoCertificado: string;
@@ -203,6 +225,7 @@ export class FiscalApiService {
     search?: string,
     page?: number,
     pageSize?: number,
+    filters?: { dataInicial?: string; dataFinal?: string; ordenacao?: string },
   ): Observable<{
     items: FiscalDocument[];
     total: number;
@@ -223,6 +246,9 @@ export class FiscalApiService {
     if (search?.trim()) params['search'] = search.trim();
     if (page) params['page'] = String(page);
     if (pageSize) params['pageSize'] = String(pageSize);
+    if (filters?.dataInicial) params['dataInicial'] = filters.dataInicial;
+    if (filters?.dataFinal) params['dataFinal'] = filters.dataFinal;
+    if (filters?.ordenacao) params['ordenacao'] = filters.ordenacao;
     return this.http.get<{
       items: FiscalDocument[];
       total: number;
