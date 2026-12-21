@@ -84,7 +84,7 @@ function formatCpfCnpj(value: string): string {
   template: `
     <po-page-list
       p-title="Notas Emitidas (NFS-e Nacional)"
-      p-subtitle="Crie rascunhos, emita e gerencie cancelamentos"
+      [p-subtitle]="'Notas do ambiente ' + (config()?.ambienteAtivo?.label ?? 'Homologação')"
       [p-actions]="pageActions"
       [p-filter]="filterSettings"
     >
