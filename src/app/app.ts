@@ -11,7 +11,15 @@ import { PoMenuItem, PoMenuModule, PoToolbarModule } from '@po-ui/ng-components'
 })
 export class App {
   readonly menus: PoMenuItem[] = [
-    { label: 'Notas Fiscais', link: '/', icon: 'an an-file-text', shortLabel: 'Notas' },
+    {
+      label: 'Notas de Serviço',
+      icon: 'an an-file-text',
+      shortLabel: 'Notas',
+      subItems: [
+        { label: 'Emitidas', link: '/emitidas', shortLabel: 'Emitidas' },
+        { label: 'Recebidas', link: '/recebidas', shortLabel: 'Recebidas' },
+      ],
+    },
     { label: 'Nova Nota', link: '/nova', icon: 'an an-plus-circle', shortLabel: 'Nova' },
     { label: 'Clientes', link: '/clientes', icon: 'an an-users', shortLabel: 'Clientes' },
     {

@@ -71,7 +71,7 @@ function formatCpfCnpj(value: string): string {
   ],
   template: `
     <po-page-list
-      p-title="Notas Fiscais (NFS-e Nacional)"
+      p-title="Notas Emitidas (NFS-e Nacional)"
       p-subtitle="Crie rascunhos, emita e gerencie cancelamentos"
       [p-actions]="pageActions"
       [p-filter]="filterSettings"

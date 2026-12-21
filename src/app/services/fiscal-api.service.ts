@@ -64,6 +64,18 @@ export interface MunicipioIbge {
   ufNome: string;
 }
 
+export interface NotaRecebida {
+  nsu: number;
+  chaveAcesso: string;
+  numero: string;
+  dataEmissao: string;
+  prestadorNome: string;
+  prestadorDocumento: string;
+  valor: number;
+  status: 'recebida' | 'cancelada';
+  xml: string;
+}
+
 export interface FiscalDocument {
   id: string;
   number: number;
@@ -166,6 +178,24 @@ export class FiscalApiService {
       '/api/config/municipio',
       { codigoMunicipio },
     );
+  }
+
+  listNotasRecebidas(): Observable<{
+    ok: boolean;
+    documentoCertificado: string;
+    ambiente: NfseEnvironmentName;
+    ultimoNsu: number;
+    truncado: boolean;
+    items: NotaRecebida[];
+  }> {
+    return this.http.get<{
+      ok: boolean;
+      documentoCertificado: string;
+      ambiente: NfseEnvironmentName;
+      ultimoNsu: number;
+      truncado: boolean;
+      items: NotaRecebida[];
+    }>('/api/notas/recebidas');
   }
 
   listNotas(

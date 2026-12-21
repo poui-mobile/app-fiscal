@@ -572,7 +572,7 @@ export class NovaNotaComponent implements OnInit {
         next: () => {
           this.saving.set(false);
           this.notification.success('Rascunho criado com sucesso.');
-          this.router.navigate(['/']);
+          this.router.navigate(['/emitidas']);
         },
         error: (err) => {
           this.saving.set(false);
@@ -582,7 +582,7 @@ export class NovaNotaComponent implements OnInit {
   }
 
   voltar(): void {
-    this.router.navigate(['/']);
+    this.router.navigate(['/emitidas']);
   }
 
   formatCurrency(cents: number): string {
