@@ -6,7 +6,7 @@ O backend TypeScript (Hono + Supabase + integração com as APIs do Padrão Naci
 
 ## Telas
 
-- `/` Notas Fiscais: listagem paginada (de/até), busca, resumo e ações de emitir, cancelar e excluir rascunho. O XML e o erro da transmissão ficam disponíveis na visualização mesmo quando o envio falha.
+- `/` Notas Fiscais: listagem paginada (de/até), busca, resumo e ações de emitir, imprimir DANFSE, cancelar e excluir rascunho. A visualização mostra o XML de transmissão, o XML de retorno e o erro da transmissão. A DANFSE de nota cancelada é gerada com situação cancelada.
 - `/clientes` Clientes: cadastro paginado com CEP, logradouro, número, bairro e município.
 - `/nova` Nova Nota: lookup de cliente e dos municípios do tomador e do prestador. Ao selecionar o cliente, o endereço é preenchido.
 - `/configuracao` Configuração NFS-e: alternância entre Homologação (produção restrita) e Produção, com confirmação obrigatória para produção.

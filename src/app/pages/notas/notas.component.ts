@@ -239,6 +239,17 @@ function formatCpfCnpj(value: string): string {
               Nenhum XML de transmissão armazenado. O XML passa a ficar disponível depois da primeira tentativa de envio.
             </div>
           }
+
+          <po-divider p-label="XML de Retorno" />
+          @if (doc.xmlRetorno) {
+            <pre
+              style="background:#f5f7fa;border:1px solid #d9e0e7;border-radius:4px;padding:12px;max-height:260px;overflow:auto;font-size:12px;line-height:1.45;white-space:pre-wrap;word-break:break-all;"
+            >{{ doc.xmlRetorno }}</pre>
+          } @else {
+            <div class="po-font-text-small">
+              Nenhum XML de retorno armazenado. Esse XML é gravado quando a transmissão da NFS-e é autorizada e é usado na impressão da DANFSE.
+            </div>
+          }
         }
       </po-modal>
     </po-page-list>
@@ -351,6 +362,12 @@ export class NotasComponent implements OnInit {
       action: (row: NotaRow) => this.emitir(row),
     },
     {
+      label: 'Imprimir DANFSE',
+      icon: 'an an-printer',
+      disabled: (row: NotaRow) => row.status !== 'emitida' && row.status !== 'cancelada',
+      action: (row: NotaRow) => this.imprimirDanfse(row),
+    },
+    {
       label: 'Cancelar NFS-e',
       icon: 'an an-x-circle',
       disabled: (row: NotaRow) => row.status !== 'emitida',
@@ -453,6 +470,43 @@ export class NotasComponent implements OnInit {
         this.loadData();
       },
     });
+  }
+
+  private imprimirDanfse(row: NotaRow): void {
+    const situacao = row.status === 'cancelada' ? 2 : 0;
+    const viewer = window.open('', '_blank');
+    this.api.imprimirDanfse(row.id, situacao).subscribe({
+      next: async (blob) => {
+        if (blob.type.includes('json')) {
+          viewer?.close();
+          this.notification.error(await this.readBlobError(blob));
+          return;
+        }
+        const url = URL.createObjectURL(blob);
+        if (viewer) {
+          viewer.location.href = url;
+        } else {
+          window.open(url, '_blank');
+        }
+      },
+      error: async (err) => {
+        viewer?.close();
+        const message =
+          err?.error instanceof Blob
+            ? await this.readBlobError(err.error)
+            : (err?.error?.error ?? 'Erro ao gerar a DANFSE.');
+        this.notification.error(message);
+      },
+    });
+  }
+
+  private async readBlobError(blob: Blob): Promise<string> {
+    try {
+      const payload = JSON.parse(await blob.text()) as { error?: string };
+      return payload.error || 'Erro ao gerar a DANFSE.';
+    } catch {
+      return 'Erro ao gerar a DANFSE.';
+    }
   }
 
   private cancelar(row: NotaRow): void {

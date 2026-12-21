@@ -92,6 +92,7 @@ export interface FiscalDocument {
   modoSimulado: boolean;
   motivoCancelamento: string | null;
   xmlTransmissao: string | null;
+  xmlRetorno: string | null;
   erroTransmissao: string | null;
   createdAt: string;
   updatedAt: string;
@@ -229,6 +230,13 @@ export class FiscalApiService {
 
   excluirNota(id: string): Observable<{ ok: boolean }> {
     return this.http.delete<{ ok: boolean }>(`/api/notas/${id}`);
+  }
+
+  imprimirDanfse(id: string, situacao: 0 | 1 | 2): Observable<Blob> {
+    return this.http.get(`/api/notas/${id}/danfse`, {
+      params: { situacao: String(situacao) },
+      responseType: 'blob',
+    });
   }
 
   listCodigosTributacao(
