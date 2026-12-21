@@ -38,8 +38,30 @@ export interface FiscalItem {
 export interface Cliente {
   cnpj: string;
   nome: string;
+  cep: string | null;
+  logradouro: string | null;
+  numero: string | null;
+  bairro: string | null;
+  municipio: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface ClientePayload {
+  cnpj: string;
+  nome: string;
+  cep: string;
+  logradouro: string;
+  numero: string;
+  bairro: string;
+  municipio: string;
+}
+
+export interface MunicipioIbge {
+  codigo: string;
+  nome: string;
+  uf: string;
+  ufNome: string;
 }
 
 export interface FiscalDocument {
@@ -144,11 +166,46 @@ export class FiscalApiService {
     );
   }
 
-  listNotas(status?: string, search?: string): Observable<{ items: FiscalDocument[]; total: number }> {
+  listNotas(
+    status?: string,
+    search?: string,
+    page?: number,
+    pageSize?: number,
+  ): Observable<{
+    items: FiscalDocument[];
+    total: number;
+    page: number;
+    pageSize: number;
+    totalPages: number;
+    from: number;
+    to: number;
+    summary?: {
+      emitidas: number;
+      rascunhos: number;
+      canceladas: number;
+      totalEmitidoCents: number;
+    };
+  }> {
     const params: Record<string, string> = {};
     if (status && status !== 'todas') params['status'] = status;
     if (search?.trim()) params['search'] = search.trim();
-    return this.http.get<{ items: FiscalDocument[]; total: number }>('/api/notas', { params });
+    if (page) params['page'] = String(page);
+    if (pageSize) params['pageSize'] = String(pageSize);
+    return this.http.get<{
+      items: FiscalDocument[];
+      total: number;
+      page: number;
+      pageSize: number;
+      totalPages: number;
+      from: number;
+      to: number;
+      summary?: {
+        emitidas: number;
+        rascunhos: number;
+        canceladas: number;
+        totalEmitidoCents: number;
+      };
+    }>('/api/notas', { params });
   }
 
   createNota(payload: CreateDocumentPayload): Observable<{ ok: boolean; item: FiscalDocument }> {
@@ -192,26 +249,73 @@ export class FiscalApiService {
     );
   }
 
+  listMunicipios(
+    search?: string,
+    page = 1,
+    pageSize = 20,
+  ): Observable<{ items: MunicipioIbge[]; total: number; hasNext: boolean }> {
+    const params: Record<string, string> = {
+      page: String(page || 1),
+      pageSize: String(pageSize || 20),
+    };
+    if (search?.trim()) params['search'] = search.trim();
+    return this.http.get<{ items: MunicipioIbge[]; total: number; hasNext: boolean }>(
+      '/api/nfse/municipios',
+      { params },
+    );
+  }
+
+  getMunicipio(codigo: string): Observable<{ ok: boolean; item: MunicipioIbge }> {
+    return this.http.get<{ ok: boolean; item: MunicipioIbge }>(
+      `/api/nfse/municipios/${codigo}`,
+    );
+  }
+
   consultarParametrosMunicipais(codigoMunicipio: string): Observable<Record<string, unknown>> {
     return this.http.get<Record<string, unknown>>(`/api/nfse/parametros/${codigoMunicipio}`);
   }
 
-  listClientes(search?: string): Observable<{ items: Cliente[]; total: number }> {
+  listClientes(
+    search?: string,
+    page?: number,
+    pageSize?: number,
+  ): Observable<{
+    items: Cliente[];
+    total: number;
+    page: number;
+    pageSize: number;
+    totalPages: number;
+    from: number;
+    to: number;
+  }> {
     const params: Record<string, string> = {};
     if (search?.trim()) params['search'] = search.trim();
-    return this.http.get<{ items: Cliente[]; total: number }>('/api/clientes', { params });
+    if (page) params['page'] = String(page);
+    if (pageSize) params['pageSize'] = String(pageSize);
+    return this.http.get<{
+      items: Cliente[];
+      total: number;
+      page: number;
+      pageSize: number;
+      totalPages: number;
+      from: number;
+      to: number;
+    }>('/api/clientes', { params });
   }
 
   getCliente(cnpj: string): Observable<{ item: Cliente }> {
     return this.http.get<{ item: Cliente }>(`/api/clientes/${cnpj}`);
   }
 
-  createCliente(payload: { cnpj: string; nome: string }): Observable<{ ok: boolean; item: Cliente }> {
+  createCliente(payload: ClientePayload): Observable<{ ok: boolean; item: Cliente }> {
     return this.http.post<{ ok: boolean; item: Cliente }>('/api/clientes', payload);
   }
 
-  updateCliente(cnpj: string, nome: string): Observable<{ ok: boolean; item: Cliente }> {
-    return this.http.put<{ ok: boolean; item: Cliente }>(`/api/clientes/${cnpj}`, { nome });
+  updateCliente(
+    cnpj: string,
+    payload: Omit<ClientePayload, 'cnpj'>,
+  ): Observable<{ ok: boolean; item: Cliente }> {
+    return this.http.put<{ ok: boolean; item: Cliente }>(`/api/clientes/${cnpj}`, payload);
   }
 
   deleteCliente(cnpj: string): Observable<{ ok: boolean }> {

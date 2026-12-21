@@ -6,6 +6,7 @@ import {
   PoContainerModule,
   PoDividerModule,
   PoFieldModule,
+  PoLookupColumn,
   PoNotificationService,
   PoPageModule,
   PoRadioGroupOption,
@@ -18,6 +19,7 @@ import {
   FiscalApiService,
   NfseEnvironmentName,
 } from '../../services/fiscal-api.service';
+import { MunicipioLookupService } from '../../services/municipio-lookup.service';
 
 @Component({
   selector: 'app-configuracao',
@@ -152,13 +154,23 @@ import {
       <po-container>
         <po-divider p-label="Município Padrão e Consulta de Parâmetros Municipais" />
         <div class="po-row">
-          <po-input
-            class="po-md-4"
+          <po-lookup
+            class="po-md-6"
             name="codigoMunicipio"
-            p-label="Código IBGE do Município"
+            p-label="Município do prestador"
+            p-placeholder="Pesquise por nome, UF ou código IBGE"
+            p-field-label="label"
+            p-field-value="codigo"
+            [p-columns]="municipioColumns"
+            [p-filter-service]="municipioLookupService"
+            [p-required]="true"
+            [p-literals]="{
+              modalTitle: 'Selecionar município do prestador',
+              modalPlaceholder: 'Buscar por nome, UF ou código IBGE'
+            }"
             [(ngModel)]="codigoMunicipio"
           />
-          <div class="po-md-8 po-mt-4">
+          <div class="po-md-6 po-mt-4">
             <po-button
               p-label="Salvar município padrão"
               p-kind="primary"
@@ -184,6 +196,13 @@ import {
 export class ConfiguracaoComponent implements OnInit {
   private readonly api = inject(FiscalApiService);
   private readonly notification = inject(PoNotificationService);
+  readonly municipioLookupService = inject(MunicipioLookupService);
+
+  readonly municipioColumns: PoLookupColumn[] = [
+    { property: 'codigo', label: 'IBGE', width: '110px' },
+    { property: 'nome', label: 'Município' },
+    { property: 'uf', label: 'UF', width: '70px' },
+  ];
 
   readonly tagInfo = PoTagType.Info;
   readonly tagDanger = PoTagType.Danger;

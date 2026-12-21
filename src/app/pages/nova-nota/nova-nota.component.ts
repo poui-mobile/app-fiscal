@@ -18,12 +18,14 @@ import {
 } from '@po-ui/ng-components';
 import { map, Observable } from 'rxjs';
 
+import { FIELD_LIMITS } from '../../field-limits';
 import {
   ApiConfigResponse,
   Cliente,
   CodigoTributacaoNacional,
   FiscalApiService,
 } from '../../services/fiscal-api.service';
+import { MunicipioLookupService } from '../../services/municipio-lookup.service';
 
 interface ItemDraft {
   description: string;
@@ -165,6 +167,7 @@ export class ClienteLookupService implements PoLookupFilter {
             p-label="CPF / CNPJ"
             p-placeholder="Selecione um cliente"
             [p-readonly]="true"
+            [p-maxlength]="limits.cpfCnpjFormatado"
             [(ngModel)]="customerTaxIdFormatted"
           />
           <po-datepicker
@@ -182,6 +185,7 @@ export class ClienteLookupService implements PoLookupFilter {
             p-label="CEP do tomador"
             p-placeholder="00000-000"
             [p-required]="true"
+            [p-maxlength]="limits.cep"
             [(ngModel)]="customerPostalCode"
           />
           <po-input
@@ -190,6 +194,7 @@ export class ClienteLookupService implements PoLookupFilter {
             p-label="Logradouro"
             p-placeholder="Avenida ou rua"
             [p-required]="true"
+            [p-maxlength]="limits.logradouro"
             [(ngModel)]="customerStreet"
           />
           <po-input
@@ -197,6 +202,7 @@ export class ClienteLookupService implements PoLookupFilter {
             name="customerNumber"
             p-label="Número"
             [p-required]="true"
+            [p-maxlength]="limits.numero"
             [(ngModel)]="customerNumber"
           />
           <po-input
@@ -204,16 +210,25 @@ export class ClienteLookupService implements PoLookupFilter {
             name="customerDistrict"
             p-label="Bairro"
             [p-required]="true"
+            [p-maxlength]="limits.bairro"
             [(ngModel)]="customerDistrict"
           />
         </div>
         <div class="po-row">
-          <po-input
-            class="po-md-3"
+          <po-lookup
+            class="po-md-6"
             name="customerMunicipalityCode"
-            p-label="Município do tomador (IBGE)"
-            p-placeholder="3549904"
+            p-label="Município do tomador"
+            p-placeholder="Pesquise por nome, UF ou código IBGE"
+            p-field-label="label"
+            p-field-value="codigo"
+            [p-columns]="municipioColumns"
+            [p-filter-service]="municipioLookupService"
             [p-required]="true"
+            [p-literals]="{
+              modalTitle: 'Selecionar município do tomador',
+              modalPlaceholder: 'Buscar por nome, UF ou código IBGE'
+            }"
             [(ngModel)]="customerMunicipalityCode"
           />
         </div>
@@ -224,6 +239,7 @@ export class ClienteLookupService implements PoLookupFilter {
             name="serie"
             p-label="Série DPS"
             p-placeholder="1"
+            [p-maxlength]="limits.serie"
             [(ngModel)]="serie"
           />
           <po-number
@@ -233,11 +249,20 @@ export class ClienteLookupService implements PoLookupFilter {
             p-placeholder="Automático"
             [(ngModel)]="dpsNumber"
           />
-          <po-input
-            class="po-md-3"
+          <po-lookup
+            class="po-md-6"
             name="municipalityCode"
-            p-label="Código IBGE Município"
-            p-placeholder="3547809"
+            p-label="Município do prestador"
+            p-placeholder="Pesquise por nome, UF ou código IBGE"
+            p-field-label="label"
+            p-field-value="codigo"
+            [p-columns]="municipioColumns"
+            [p-filter-service]="municipioLookupService"
+            [p-required]="true"
+            [p-literals]="{
+              modalTitle: 'Selecionar município do prestador',
+              modalPlaceholder: 'Buscar por nome, UF ou código IBGE'
+            }"
             [(ngModel)]="municipalityCode"
           />
           <po-number
@@ -286,6 +311,7 @@ export class ClienteLookupService implements PoLookupFilter {
             p-placeholder="Descrição que será enviada na DPS"
             [p-rows]="3"
             [p-required]="true"
+            [p-maxlength]="limits.descricaoServico"
             [(ngModel)]="serviceDescription"
           />
         </div>
@@ -300,6 +326,7 @@ export class ClienteLookupService implements PoLookupFilter {
               class="po-md-6"
               [name]="'desc-' + $index"
               p-label="Descrição do item"
+              [p-maxlength]="limits.descricaoItem"
               [(ngModel)]="item.description"
             />
             <po-number
@@ -367,6 +394,8 @@ export class NovaNotaComponent implements OnInit {
   private readonly notification = inject(PoNotificationService);
   readonly clienteLookupService = inject(ClienteLookupService);
   readonly codigoLookupService = inject(CodigoTributacaoLookupService);
+  readonly municipioLookupService = inject(MunicipioLookupService);
+  readonly limits = FIELD_LIMITS;
 
   readonly tagInfo = PoTagType.Info;
   readonly tagDanger = PoTagType.Danger;
@@ -397,6 +426,12 @@ export class NovaNotaComponent implements OnInit {
     { property: 'descricao', label: 'Descrição' },
   ];
 
+  readonly municipioColumns: PoLookupColumn[] = [
+    { property: 'codigo', label: 'IBGE', width: '110px' },
+    { property: 'nome', label: 'Município' },
+    { property: 'uf', label: 'UF', width: '70px' },
+  ];
+
   selectedClienteCnpj = '';
   customerName = '';
   customerTaxId = '';
@@ -418,22 +453,42 @@ export class NovaNotaComponent implements OnInit {
 
   onClienteSelected(cliente: ClienteLookupItem | null): void {
     if (!cliente) {
-      this.customerName = '';
-      this.customerTaxId = '';
-      this.customerTaxIdFormatted = '';
+      this.clearCliente();
       return;
     }
     this.customerName = cliente.nome;
     this.customerTaxId = cliente.cnpj;
     this.customerTaxIdFormatted = cliente.cnpjFormatted ?? formatCnpj(cliente.cnpj);
+    this.customerPostalCode = this.formatCep(cliente.cep);
+    this.customerStreet = cliente.logradouro ?? '';
+    this.customerNumber = cliente.numero ?? '';
+    this.customerDistrict = cliente.bairro ?? '';
+    this.customerMunicipalityCode = cliente.municipio ?? '';
   }
 
   onClienteChange(cnpj: string): void {
     if (!cnpj) {
-      this.customerName = '';
-      this.customerTaxId = '';
-      this.customerTaxIdFormatted = '';
+      this.clearCliente();
     }
+  }
+
+  private clearCliente(): void {
+    this.customerName = '';
+    this.customerTaxId = '';
+    this.customerTaxIdFormatted = '';
+    this.customerPostalCode = '';
+    this.customerStreet = '';
+    this.customerNumber = '';
+    this.customerDistrict = '';
+    this.customerMunicipalityCode = '';
+  }
+
+  private formatCep(cep: string | null | undefined): string {
+    const digits = (cep ?? '').replace(/\D/g, '');
+    if (digits.length === 8) {
+      return digits.replace(/(\d{5})(\d{3})/, '$1-$2');
+    }
+    return cep ?? '';
   }
 
   onCodigoSelected(item: CodigoLookupItem | null): void {

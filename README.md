@@ -6,8 +6,9 @@ O backend TypeScript (Hono + Supabase + integração com as APIs do Padrão Naci
 
 ## Telas
 
-- `/` Notas Fiscais: listagem, busca, resumo e ações de emitir, cancelar e excluir rascunho.
-- `/nova` Nova Nota: dados do tomador, itens, alíquota ISS e total em tempo real.
+- `/` Notas Fiscais: listagem paginada (de/até), busca, resumo e ações de emitir, cancelar e excluir rascunho.
+- `/clientes` Clientes: cadastro paginado com CEP, logradouro, número, bairro e município.
+- `/nova` Nova Nota: lookup de cliente e dos municípios do tomador e do prestador. Ao selecionar o cliente, o endereço é preenchido.
 - `/configuracao` Configuração NFS-e: alternância entre Homologação (produção restrita) e Produção, com confirmação obrigatória para produção.
 
 ## Como rodar

@@ -134,6 +134,31 @@ function formatCpfCnpj(value: string): string {
         [p-striped]="true"
       />
 
+      <div class="po-row po-mt-2">
+        <div class="po-md-6 po-sm-12">
+          <p class="po-font-text">
+            Exibindo de <strong>{{ from() }}</strong> até <strong>{{ to() }}</strong>
+            de <strong>{{ total() }}</strong> registros
+          </p>
+          <p class="po-font-text-small">Página {{ page() }} de {{ totalPages() }}</p>
+        </div>
+        <div class="po-md-6 po-sm-12 po-text-right">
+          <po-button
+            p-label="Anterior"
+            p-kind="secondary"
+            [p-disabled]="page() <= 1 || loading()"
+            (p-click)="irParaPagina(page() - 1)"
+          />
+          <po-button
+            class="po-ml-1"
+            p-label="Próxima"
+            p-kind="secondary"
+            [p-disabled]="page() >= totalPages() || loading()"
+            (p-click)="irParaPagina(page() + 1)"
+          />
+        </div>
+      </div>
+
       <po-modal
         #notaViewModal
         p-title="Detalhes da Nota Fiscal"
@@ -226,6 +251,12 @@ export class NotasComponent implements OnInit {
   readonly loading = signal(false);
   readonly config = signal<ApiConfigResponse | null>(null);
   readonly rows = signal<NotaRow[]>([]);
+  readonly page = signal(1);
+  readonly pageSize = 10;
+  readonly total = signal(0);
+  readonly totalPages = signal(1);
+  readonly from = signal(0);
+  readonly to = signal(0);
   readonly selectedDoc = signal<FiscalDocument | null>(null);
   readonly selectedItems = signal<ItemViewRow[]>([]);
   readonly emittedCount = signal(0);
@@ -262,6 +293,7 @@ export class NotasComponent implements OnInit {
   readonly filterSettings = {
     action: (search: string) => {
       this.currentSearch = search;
+      this.page.set(1);
       this.loadData();
     },
     placeholder: 'Buscar por cliente, CPF/CNPJ, número ou chave',
@@ -342,21 +374,22 @@ export class NotasComponent implements OnInit {
       error: () => undefined,
     });
 
-    this.api.listNotas(undefined, this.currentSearch).subscribe({
+    this.api.listNotas(undefined, this.currentSearch, this.page(), this.pageSize).subscribe({
       next: (res) => {
         const docs = res.items;
         this.docsById.clear();
         for (const doc of docs) {
           this.docsById.set(doc.id, doc);
         }
-        this.emittedCount.set(docs.filter((d) => d.status === 'emitida').length);
-        this.draftCount.set(docs.filter((d) => d.status === 'rascunho').length);
-        this.cancelledCount.set(docs.filter((d) => d.status === 'cancelada').length);
-        this.emittedTotalCents.set(
-          docs
-            .filter((d) => d.status === 'emitida')
-            .reduce((sum, d) => sum + d.totalCents, 0),
-        );
+        this.emittedCount.set(res.summary?.emitidas ?? 0);
+        this.draftCount.set(res.summary?.rascunhos ?? 0);
+        this.cancelledCount.set(res.summary?.canceladas ?? 0);
+        this.emittedTotalCents.set(res.summary?.totalEmitidoCents ?? 0);
+        this.page.set(res.page);
+        this.total.set(res.total);
+        this.totalPages.set(res.totalPages);
+        this.from.set(res.from);
+        this.to.set(res.to);
         this.rows.set(docs.map((d) => this.toRow(d)));
         this.loading.set(false);
       },
@@ -365,6 +398,12 @@ export class NotasComponent implements OnInit {
         this.notification.error('Não foi possível carregar as notas fiscais.');
       },
     });
+  }
+
+  irParaPagina(page: number): void {
+    if (page < 1 || page > this.totalPages()) return;
+    this.page.set(page);
+    this.loadData();
   }
 
   private visualizar(row: NotaRow): void {
