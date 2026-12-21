@@ -26,6 +26,7 @@ import {
   OrdenacaoNotas,
   toIsoDate,
 } from '../../nota-list-filters';
+import { PaginacaoComponent } from '../../paginacao.component';
 
 import {
   ApiConfigResponse,
@@ -78,6 +79,7 @@ function formatCpfCnpj(value: string): string {
     PoFieldModule,
     PoInfoModule,
     PoDividerModule,
+    PaginacaoComponent,
   ],
   template: `
     <po-page-list
@@ -189,30 +191,15 @@ function formatCpfCnpj(value: string): string {
         [p-striped]="true"
       />
 
-      <div class="po-row po-mt-2">
-        <div class="po-md-6 po-sm-12">
-          <p class="po-font-text">
-            Exibindo de <strong>{{ from() }}</strong> até <strong>{{ to() }}</strong>
-            de <strong>{{ total() }}</strong> registros
-          </p>
-          <p class="po-font-text-small">Página {{ page() }} de {{ totalPages() }}</p>
-        </div>
-        <div class="po-md-6 po-sm-12 po-text-right">
-          <po-button
-            p-label="Anterior"
-            p-kind="secondary"
-            [p-disabled]="page() <= 1 || loading()"
-            (p-click)="irParaPagina(page() - 1)"
-          />
-          <po-button
-            class="po-ml-1"
-            p-label="Próxima"
-            p-kind="secondary"
-            [p-disabled]="page() >= totalPages() || loading()"
-            (p-click)="irParaPagina(page() + 1)"
-          />
-        </div>
-      </div>
+      <app-paginacao
+        [from]="from()"
+        [to]="to()"
+        [total]="total()"
+        [page]="page()"
+        [totalPages]="totalPages()"
+        [loading]="loading()"
+        (pageChange)="irParaPagina($event)"
+      />
 
       <po-modal
         #notaViewModal
